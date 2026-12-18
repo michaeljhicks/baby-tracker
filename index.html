@@ -2952,12 +2952,11 @@
           sleepOngoing = false;
           const baby = currentBaby(),
             now = new Date(),
-            ns = new Date(now),
-            ne = new Date(now);
-          ns.setHours(Number(baby.nap_start_hour ?? 6), 0, 0, 0);
+            ns = babyDayStart(baby, now),
+            ne = new Date(ns);
           ne.setHours(Number(baby.nap_end_hour ?? 18), 0, 0, 0);
+          if (ne <= ns) ne.setDate(ne.getDate() + 1);
           let end = new Date(now);
-          if (end < ns) end = new Date(ns.getTime() + 3600000);
           if (end > ne) end = new Date(ne);
           let start = new Date(end.getTime() - 3600000);
           if (start < ns) start = new Date(ns);
