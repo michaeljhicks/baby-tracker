@@ -1729,6 +1729,12 @@
           const x = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
           return x.toISOString().slice(0, 16);
         }
+        function isFutureTime(iso) {
+          return !!iso && new Date(iso).getTime() > Date.now() + 60000;
+        }
+        function futureTimeMessage(iso) {
+          return `${new Date(iso).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} at ${clock(iso)} is in the future. Check the date.`;
+        }
         function inputToIso(v) {
           const d = new Date(v);
           return Number.isNaN(d.getTime()) ? null : d.toISOString();
@@ -2016,11 +2022,17 @@
           );
         setSummaryTab(activeSummaryTab);
 
+        // The baby's "day" starts at the morning hour from Settings (default 6 AM),
+        // not at midnight, so late-night entries still count toward Today.
+        function babyDayStart(baby = currentBaby(), now = new Date()) {
+          const d = new Date(now);
+          d.setHours(Number(baby?.nap_start_hour ?? 6), 0, 0, 0);
+          if (now < d) d.setDate(d.getDate() - 1);
+          return d;
+        }
         function isTodayEvent(e) {
           if (!e?.startTime) return false;
-          return (
-            new Date(e.startTime).toDateString() === new Date().toDateString()
-          );
+          return new Date(e.startTime).getTime() >= babyDayStart().getTime();
         }
         function todayOfType(type) {
           return state.events
@@ -2079,12 +2091,8 @@
                 .join("")
             : '<div class="panel-empty">No feeds yet today</div>';
 
-          const wet = diapers.filter(
-              (e) => e.details === "Wet" || e.details === "Both",
-            ).length,
-            dirty = diapers.filter(
-              (e) => e.details === "Dirty" || e.details === "Both",
-            ).length,
+          const wet = diapers.filter((e) => e.details === "Wet").length,
+            dirty = diapers.filter((e) => e.details === "Dirty").length,
             both = diapers.filter((e) => e.details === "Both").length;
           $("diaperTodaySummary").textContent =
             `${wet} wet · ${dirty} dirty · ${both} both`;
@@ -2157,10 +2165,10 @@
             nowMs - new Date(lastMed.startTime).getTime() > 86400000
           )
             lastMed = null;
-          const napStart = new Date(now);
-          napStart.setHours(Number(baby.nap_start_hour ?? 6), 0, 0, 0);
-          const napEnd = new Date(now);
+          const napStart = babyDayStart(baby, now);
+          const napEnd = new Date(napStart);
           napEnd.setHours(Number(baby.nap_end_hour ?? 18), 0, 0, 0);
+          if (napEnd <= napStart) napEnd.setDate(napEnd.getDate() + 1);
           const nightEnd = new Date(now);
           nightEnd.setHours(Number(baby.nap_start_hour ?? 6), 0, 0, 0);
           const nightStart = new Date(nightEnd);
@@ -2727,6 +2735,7 @@
           const time =
             feedMode === "now" ? isoNow() : inputToIso($("feedTime").value);
           if (!time) return showToast("Choose a valid time.", true);
+          if (isFutureTime(time)) return showToast(futureTimeMessage(time), true);
           let amount = null,
             unit = "",
             notes = "";
@@ -2808,6 +2817,7 @@
           const time =
             diaperMode === "now" ? isoNow() : inputToIso($("diaperTime").value);
           if (!time) return showToast("Choose a valid time.", true);
+          if (isFutureTime(time)) return showToast(futureTimeMessage(time), true);
           const e = {
             id: makeId(),
             babyId: state.selectedBabyId,
@@ -2868,6 +2878,7 @@
           if (!Number.isFinite(amount) || amount <= 0)
             return showToast("Enter a valid dose.", true);
           if (!time) return showToast("Choose a valid time.", true);
+          if (isFutureTime(time)) return showToast(futureTimeMessage(time), true);
           localStorage.setItem(LS.medName, medicine);
           localStorage.setItem(LS.medAmount, String(amount));
           localStorage.setItem(LS.medUnit, unit);
@@ -2937,12 +2948,11 @@
           sleepOngoing = false;
           const baby = currentBaby(),
             now = new Date(),
-            ns = new Date(now),
-            ne = new Date(now);
-          ns.setHours(Number(baby.nap_start_hour ?? 6), 0, 0, 0);
+            ns = babyDayStart(baby, now),
+            ne = new Date(ns);
           ne.setHours(Number(baby.nap_end_hour ?? 18), 0, 0, 0);
+          if (ne <= ns) ne.setDate(ne.getDate() + 1);
           let end = new Date(now);
-          if (end < ns) end = new Date(ns.getTime() + 3600000);
           if (end > ne) end = new Date(ne);
           let start = new Date(end.getTime() - 3600000);
           if (start < ns) start = new Date(ns);
@@ -2990,6 +3000,8 @@
             start = inputToIso($("sleepStart").value),
             end = sleepOngoing ? null : inputToIso($("sleepEnd").value);
           if (!start) return showToast("Choose a valid start time.", true);
+          if (isFutureTime(start)) return showToast(futureTimeMessage(start), true);
+          if (isFutureTime(end)) return showToast(futureTimeMessage(end), true);
           if (end && new Date(end) <= new Date(start))
             return showToast("End time must be after start time.", true);
           const mins = end
@@ -3169,6 +3181,7 @@
           const babyId = $("eventBaby").value,
             start = inputToIso($("eventTime").value);
           if (!start) return showToast("Choose a valid time.", true);
+          if (isFutureTime(start)) return showToast(futureTimeMessage(start), true);
           const p = { baby_id: babyId, start_time: start };
           if (editingEvent.type === "Feed") {
             const kind = $("eventFeedKind").value;
