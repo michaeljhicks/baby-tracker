@@ -2022,11 +2022,17 @@
           );
         setSummaryTab(activeSummaryTab);
 
+        // The baby's "day" starts at the morning hour from Settings (default 6 AM),
+        // not at midnight, so late-night entries still count toward Today.
+        function babyDayStart(baby = currentBaby(), now = new Date()) {
+          const d = new Date(now);
+          d.setHours(Number(baby?.nap_start_hour ?? 6), 0, 0, 0);
+          if (now < d) d.setDate(d.getDate() - 1);
+          return d;
+        }
         function isTodayEvent(e) {
           if (!e?.startTime) return false;
-          return (
-            new Date(e.startTime).toDateString() === new Date().toDateString()
-          );
+          return new Date(e.startTime).getTime() >= babyDayStart().getTime();
         }
         function todayOfType(type) {
           return state.events
@@ -2163,10 +2169,10 @@
             nowMs - new Date(lastMed.startTime).getTime() > 86400000
           )
             lastMed = null;
-          const napStart = new Date(now);
-          napStart.setHours(Number(baby.nap_start_hour ?? 6), 0, 0, 0);
-          const napEnd = new Date(now);
+          const napStart = babyDayStart(baby, now);
+          const napEnd = new Date(napStart);
           napEnd.setHours(Number(baby.nap_end_hour ?? 18), 0, 0, 0);
+          if (napEnd <= napStart) napEnd.setDate(napEnd.getDate() + 1);
           const nightEnd = new Date(now);
           nightEnd.setHours(Number(baby.nap_start_hour ?? 6), 0, 0, 0);
           const nightStart = new Date(nightEnd);
