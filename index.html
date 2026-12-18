@@ -6,1059 +6,138 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
     />
-    <meta name="theme-color" content="#0b0d12" />
+    <meta name="theme-color" content="#f3f5f2" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta
       name="apple-mobile-web-app-status-bar-style"
-      content="black-translucent"
+      content="default"
     />
     <meta name="apple-mobile-web-app-title" content="Baby Tracker" />
-    <title>Baby Tracker V3.2.1</title>
+    <title>Baby Tracker</title>
     <style>
       :root {
-        color-scheme: dark;
-        --bg: #0b0d12;
-        --bg2: #0e1118;
-        --panel: #141821;
-        --panel2: #1b202b;
-        --panel3: #10141b;
-        --text: #f7f8fb;
-        --muted: #98a1b3;
-        --muted2: #7e879a;
-        --line: rgba(255, 255, 255, 0.09);
-        --sleep: #a99cff;
-        --feed: #8de7c9;
-        --diaper: #ffd786;
-        --medicine: #f5aec8;
-        --baby1: #83a9ff;
-        --baby2: #79c8ad;
-        --danger: #ffb1b1;
-        --shadow: 0 18px 46px rgba(0, 0, 0, 0.28);
+        color-scheme: light;
+        --bg: #f3f5f2; --card: #ffffff; --ink: #16211d; --muted: #55645e; --line: #e2e7e3; --seg: #e4e9e5;
+        --acc: #1f6f5c; --acc-ink: #ffffff; --danger: #a3283c; --danger-bg: #fbe9ec;
+        --sleep-bg: #e4e6f8; --sleep-ink: #34388a; --feed-bg: #dcf0e5; --feed-ink: #1b5e4d;
+        --diaper-bg: #faeacb; --diaper-ink: #6e4a00; --meds-bg: #f7dee5; --meds-ink: #832b45;
       }
-      * {
-        box-sizing: border-box;
-      }
-      html,
+      * { box-sizing: border-box; }
+      html, body { margin: 0; width: 100%; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; }
       body {
-        margin: 0;
-        width: 100%;
-        height: 100%;
-        background: radial-gradient(
-          circle at top,
-          #121826 0%,
-          var(--bg) 28%,
-          var(--bg) 100%
-        );
-        color: var(--text);
-        overflow: hidden;
-      }
-      body {
-        font-family:
-          -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
-          Inter, system-ui, sans-serif;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif;
         -webkit-font-smoothing: antialiased;
-        padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+        padding: env(safe-area-inset-top) 0 0;
       }
-      button,
-      input,
-      select,
-      textarea {
-        font: inherit;
-      }
-      button {
-        -webkit-tap-highlight-color: transparent;
-        touch-action: manipulation;
-      }
-      .app {
-        width: min(100%, 560px);
-        height: 100dvh;
-        max-height: 100dvh;
-        margin: 0 auto;
-        padding: 16px 16px calc(14px + env(safe-area-inset-bottom));
-        display: grid;
-        grid-template-rows: auto auto minmax(0, 1fr);
-        gap: 12px;
-        overflow: hidden;
-      }
-      .topbar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        min-height: 60px;
-      }
-      .brand small {
-        display: block;
-        color: var(--muted);
-        font-size: 10px;
-        font-weight: 900;
-        letter-spacing: 0.15em;
-        text-transform: uppercase;
-        margin-bottom: 5px;
-      }
-      .brand h1 {
-        font-size: 31px;
-        line-height: 1;
-        margin: 0;
-        letter-spacing: -0.055em;
-      }
-      .person-chip {
-        border: 1px solid var(--line);
-        background: rgba(20, 24, 33, 0.82);
-        backdrop-filter: blur(8px);
-        color: var(--text);
-        border-radius: 999px;
-        padding: 11px 16px;
-        font-size: 13px;
-        font-weight: 900;
-        cursor: pointer;
-        box-shadow: 0 8px 18px rgba(0, 0, 0, 0.18);
-      }
+      button, input, select, textarea { font: inherit; color: inherit; }
+      button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; cursor: pointer; }
+      .hidden { display: none !important; }
+      .clickable { cursor: pointer; }
 
-      .baby-tabs {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 8px;
-        padding: 5px;
-        border: 1px solid var(--line);
-        border-radius: 999px;
-        background: #0f1218;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
-      }
-      .baby-tab {
-        border: 0;
-        border-radius: 999px;
-        min-height: 48px;
-        font-weight: 950;
-        font-size: 16px;
-        color: #10141b;
-        opacity: 0.68;
-        transition: 0.15s;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .baby-tab[data-id="baby1"] {
-        background: var(--baby1);
-      }
-      .baby-tab[data-id="baby2"] {
-        background: var(--baby2);
-      }
-      .baby-tab.selected {
-        opacity: 1;
-        box-shadow:
-          inset 0 0 0 2px rgba(255, 255, 255, 0.36),
-          0 8px 20px rgba(0, 0, 0, 0.24);
-        transform: translateY(-1px);
-      }
+      /* Home */
+      .app { width: min(100%, 560px); height: 100%; margin: 0 auto; padding: 14px 16px 0; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+      .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+      .brand small { font-size: 15px; font-weight: 500; color: var(--muted); }
+      .brand h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+      .person-chip { height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line); background: var(--card); font-size: 15px; font-weight: 600; }
+      .baby-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--seg); border: 1px solid var(--line); }
+      .baby-tab { flex: 1; height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-size: 16px; font-weight: 600; }
+      .baby-tab.selected { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+      .strip { border-radius: 18px; background: var(--card); border: 1px solid var(--line); padding: 14px 16px; }
+      .strip-who { font-size: 13px; font-weight: 600; color: var(--muted); display: flex; gap: 6px; }
+      .strip-who .age:not(:empty)::before { content: "· "; }
+      .strip-main { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; margin-top: 2px; }
+      .state-sub { font-size: 14px; color: var(--muted); margin-top: 2px; line-height: 1.5; }
+      .wake-plan-line { display: block; }
+      .wake-countdown { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: var(--feed-bg); color: var(--feed-ink); font-size: 13px; font-weight: 600; }
+      .wake-countdown.passed { background: var(--diaper-bg); color: var(--diaper-ink); }
+      .tl-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+      .history-link { height: 44px; padding: 0 4px; border: 0; background: none; color: var(--acc); font-size: 15px; font-weight: 600; }
+      .timeline { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; margin-top: -8px; }
+      .tl-now { display: flex; align-items: center; gap: 12px; height: 26px; font-size: 13px; font-weight: 700; color: var(--acc); }
+      .tl-now span { width: 72px; }
+      .tl-now i { flex: 1; height: 2px; background: var(--acc); }
+      .tl-day { padding: 10px 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+      .tl-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 4px 0; border: 0; background: none; text-align: left; }
+      .tl-time { width: 72px; flex-shrink: 0; font-size: 14px; font-weight: 500; color: var(--muted); }
+      .tl-text { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; }
+      .ico { width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+      .k-sleep { background: var(--sleep-bg); color: var(--sleep-ink); }
+      .k-feed { background: var(--feed-bg); color: var(--feed-ink); }
+      .k-diaper { background: var(--diaper-bg); color: var(--diaper-ink); }
+      .k-meds { background: var(--meds-bg); color: var(--meds-ink); }
+      .logbar { padding: 10px 0 calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+      .logbar-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+      .sync-strip { font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+      .log-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+      .log-btn { height: 80px; border: 0; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 600; }
 
-      .quick-actions {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 10px;
-      }
-      .quick {
-        border: 0;
-        border-radius: 20px;
-        min-height: 90px;
-        padding: 10px 8px;
-        color: #0b0d12;
-        font-weight: 950;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 4px;
-        cursor: pointer;
-        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
-      }
-      .quick:active {
-        transform: scale(0.97);
-      }
-      .quick .icon {
-        font-size: 25px;
-        line-height: 1;
-      }
-      .quick .label {
-        font-size: 16px;
-        line-height: 1.05;
-        letter-spacing: -0.03em;
-      }
-      .quick .tiny {
-        font-size: 11px;
-        line-height: 1.1;
-        opacity: 0.68;
-        max-width: 100%;
-        text-align: center;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .quick.sleep {
-        background: linear-gradient(145deg, #bbb3ff, var(--sleep));
-      }
-      .quick.feed {
-        background: linear-gradient(145deg, #b0f1dc, var(--feed));
-      }
-      .quick.diaper {
-        background: linear-gradient(145deg, #ffe6ad, var(--diaper));
-      }
-      .quick.medicine {
-        background: linear-gradient(145deg, #ffc8dc, var(--medicine));
-      }
-
-      .summary {
-        min-height: 0;
-        border: 1px solid var(--line);
-        background: linear-gradient(
-          180deg,
-          rgba(255, 255, 255, 0.04),
-          rgba(255, 255, 255, 0.012)
-        );
-        border-radius: 28px;
-        box-shadow: var(--shadow);
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-      }
-      .summary-scroll {
-        min-height: 0;
-        overflow: auto;
-        overscroll-behavior: contain;
-        padding: 18px 18px 14px;
-        scrollbar-width: none;
-      }
-      .summary-scroll::-webkit-scrollbar {
-        display: none;
-      }
-
-      .summary-head {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 12px;
-        margin-bottom: 14px;
-      }
-      .summary-head-left {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        min-width: 0;
-        flex-wrap: wrap;
-      }
-      .baby-badge {
-        border-radius: 999px;
-        padding: 7px 12px;
-        font-size: 13px;
-        font-weight: 950;
-        color: #10141b;
-        background: var(--baby1);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
-      }
-      .baby-badge.baby2 {
-        background: var(--baby2);
-      }
-      .age {
-        color: var(--muted);
-        font-size: 13px;
-        font-weight: 850;
-        white-space: nowrap;
-      }
-      .history-link {
-        border: 0;
-        background: transparent;
-        color: #b8bfcd;
-        font-size: 13px;
-        font-weight: 900;
-        padding: 4px;
-        cursor: pointer;
-      }
-
-      .state-line {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 14px;
-        align-items: start;
-        padding: 16px 0 18px;
-        border-bottom: 1px solid var(--line);
-        margin-bottom: 6px;
-      }
-      .state-copy {
-        min-width: 0;
-      }
-      .state-label {
-        display: block;
-        font-size: 12px;
-        color: var(--muted);
-        font-weight: 950;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        margin-bottom: 10px;
-      }
-      .state-main {
-        font-size: 52px;
-        line-height: 0.95;
-        font-weight: 950;
-        letter-spacing: -0.065em;
-        text-align: right;
-        align-self: start;
-      }
-      .state-sub {
-        grid-column: 1/2;
-        color: #b3bbca;
-        font-size: 16px;
-        line-height: 1.35;
-        margin-top: -1px;
-      }
-      .target {
-        color: var(--sleep);
-        font-weight: 850;
-      }
-      .state-sub {
-        display: flex;
-        flex-direction: column;
-        gap: 5px;
-        white-space: normal;
-      }
-      .wake-plan-line {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        flex-wrap: wrap;
-        color: #b9c1cf;
-      }
-      .wake-countdown {
-        display: inline-flex;
-        align-items: center;
-        border-radius: 999px;
-        padding: 4px 8px;
-        background: rgba(141, 231, 201, 0.11);
-        border: 1px solid rgba(141, 231, 201, 0.24);
-        color: #aef0d9;
-        font-size: 11px;
-        font-weight: 950;
-        line-height: 1;
-      }
-      .wake-countdown.passed {
-        background: rgba(255, 211, 141, 0.09);
-        border-color: rgba(255, 211, 141, 0.25);
-        color: #ffdba0;
-      }
-      .wake-window-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 9px;
-      }
-      .insight-preview {
-        margin: -4px 0 14px;
-        padding: 10px 12px;
-        border: 1px solid var(--line);
-        border-radius: 14px;
-        background: rgba(255, 255, 255, 0.025);
-        color: var(--muted);
-        font-size: 11px;
-        line-height: 1.45;
-      }
-      .insight-preview strong {
-        color: #c8cfda;
-        font-weight: 900;
-      }
-
-      .section-title {
-        font-size: 11px;
-        color: var(--muted2);
-        font-weight: 950;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        margin: 14px 0 6px;
-      }
-      .summary-row {
-        display: grid;
-        grid-template-columns: 124px minmax(0, 1fr);
-        gap: 14px;
-        align-items: start;
-        padding: 12px 0;
-        border-bottom: 1px solid var(--line);
-      }
-      .summary-row:last-child {
-        border-bottom: 0;
-      }
-      .row-label {
-        font-size: 12px;
-        color: var(--muted);
-        font-weight: 950;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        padding-top: 3px;
-      }
-      .row-content {
-        min-width: 0;
-        font-size: 17px;
-        font-weight: 800;
-        line-height: 1.28;
-        letter-spacing: -0.02em;
-      }
-      .row-content strong {
-        font-size: 19px;
-        letter-spacing: -0.04em;
-      }
-      .row-sub {
-        color: #a7afbe;
-        font-size: 12px;
-        font-weight: 700;
-        margin-top: 3px;
-        line-height: 1.35;
-      }
-      .clickable {
-        cursor: pointer;
-      }
-      .clickable:active {
-        opacity: 0.72;
-      }
-      .last-night-row {
-        margin-top: 2px;
-        background: rgba(169, 156, 255, 0.035);
-      }
-      .last-night-row .row-label {
-        color: #8f96a8;
-      }
-
-      .nap-list {
-        display: grid;
-        gap: 5px;
-        margin-top: 2px;
-      }
-      .nap-line {
-        border: 0;
-        background: transparent;
-        color: var(--text);
-        padding: 0;
-        text-align: left;
-        font-size: 13px;
-        font-weight: 800;
-        line-height: 1.3;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .add-nap {
-        margin-top: 10px;
-        border: 1px solid rgba(169, 156, 255, 0.45);
-        background: rgba(169, 156, 255, 0.11);
-        color: #ddd6ff;
-        border-radius: 999px;
-        padding: 8px 12px;
-        font-size: 12px;
-        font-weight: 950;
-      }
-      .no-data {
-        color: var(--muted);
-        font-weight: 700;
-      }
-
-      .sync-strip {
-        flex: 0 0 auto;
-        border-top: 1px solid var(--line);
-        padding: 9px 12px;
-        color: #737c8d;
-        font-size: 11px;
-        text-align: center;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      .backdrop {
-        position: fixed;
-        inset: 0;
-        z-index: 50;
-        background: rgba(0, 0, 0, 0.65);
-        backdrop-filter: blur(10px);
-        display: none;
-        align-items: flex-end;
-        justify-content: center;
-        padding: 12px;
-      }
-      .backdrop.open {
-        display: flex;
-      }
-      .modal {
-        width: min(100%, 520px);
-        max-height: calc(100dvh - 24px - env(safe-area-inset-top));
-        overflow: auto;
-        background: #151922;
-        border: 1px solid var(--line);
-        border-radius: 26px;
-        padding: 20px;
-        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
-        margin-bottom: max(0px, env(safe-area-inset-bottom));
-      }
-      .modal-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        margin-bottom: 17px;
-      }
-      .modal-head h3 {
-        margin: 0;
-        font-size: 22px;
-        letter-spacing: -0.04em;
-      }
-      .close {
-        width: 34px;
-        height: 34px;
-        border: 1px solid var(--line);
-        border-radius: 50%;
-        background: var(--panel2);
-        color: var(--text);
-        font-size: 18px;
-      }
-      .field {
-        margin-bottom: 14px;
-      }
-      .field label {
-        display: block;
-        color: var(--muted);
-        font-size: 11px;
-        font-weight: 850;
-        margin-bottom: 7px;
-      }
-      .input,
-      .select,
-      .textarea {
-        width: 100%;
-        min-height: 50px;
-        border: 1px solid var(--line);
-        background: #0f1218;
-        color: var(--text);
-        border-radius: 15px;
-        padding: 0 13px;
-        outline: none;
-      }
-      .input:focus,
-      .select:focus,
-      .textarea:focus {
-        border-color: rgba(169, 156, 255, 0.75);
-      }
-      .textarea {
-        padding: 12px 13px;
-        min-height: 88px;
-        resize: vertical;
-        font: inherit;
-      }
-      .stepper {
-        display: grid;
-        grid-template-columns: 54px 1fr 54px;
-        gap: 8px;
-      }
-      .stepper button {
-        border: 1px solid var(--line);
-        border-radius: 15px;
-        background: var(--panel2);
-        color: var(--text);
-        font-size: 24px;
-      }
-      .amount {
-        font-size: 23px;
-        font-weight: 900;
-        text-align: center;
-      }
-      .seg {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 4px;
-        padding: 4px;
-        border: 1px solid var(--line);
-        background: #0f1218;
-        border-radius: 14px;
-      }
-      .seg.three {
-        grid-template-columns: repeat(3, 1fr);
-      }
-      .seg button {
-        border: 0;
-        background: transparent;
-        color: var(--muted);
-        border-radius: 10px;
-        min-height: 42px;
-        font-weight: 850;
-      }
-      .seg button.selected {
-        background: var(--panel2);
-        color: var(--text);
-      }
-      .primary,
-      .secondary,
-      .danger {
-        width: 100%;
-        min-height: 52px;
-        border-radius: 16px;
-        font-weight: 950;
-        margin-top: 8px;
-      }
-      .primary {
-        border: 0;
-        background: var(--text);
-        color: #0b0d12;
-      }
-      .secondary {
-        border: 1px solid var(--line);
-        background: var(--panel2);
-        color: var(--text);
-      }
-      .danger {
-        border: 1px solid rgba(255, 177, 177, 0.35);
-        background: rgba(255, 177, 177, 0.08);
-        color: var(--danger);
-      }
-      .note {
-        color: var(--muted);
-        font-size: 11px;
-        line-height: 1.45;
-        margin: -3px 0 14px;
-      }
-      .divider {
-        height: 1px;
-        background: var(--line);
-        margin: 16px 0;
-      }
-      .two-col {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 9px;
-      }
-      .hidden {
-        display: none !important;
-      }
-      .history-list {
-        border: 1px solid var(--line);
-        border-radius: 16px;
-        overflow: hidden;
-      }
-      .history-row {
-        width: 100%;
-        border: 0;
-        border-bottom: 1px solid var(--line);
-        background: #0f1218;
-        color: var(--text);
-        display: grid;
-        grid-template-columns: 30px 1fr auto;
-        gap: 9px;
-        align-items: center;
-        padding: 11px;
-        text-align: left;
-      }
-      .history-row:last-child {
-        border-bottom: 0;
-      }
-      .history-icon {
-        font-size: 16px;
-      }
-      .history-name {
-        font-size: 12px;
-        font-weight: 900;
-      }
-      .history-detail,
-      .history-time {
-        color: var(--muted);
-        font-size: 10px;
-      }
-      .history-time {
-        text-align: right;
-        line-height: 1.3;
-      }
-      .empty {
-        padding: 18px;
-        text-align: center;
-        color: var(--muted);
-        font-size: 12px;
-      }
-      .history-filters {
-        display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-        gap: 5px;
-        margin: -4px 0 14px;
-        padding: 4px;
-        border: 1px solid var(--line);
-        background: #0f1218;
-        border-radius: 15px;
-        position: sticky;
-        top: -20px;
-        z-index: 3;
-      }
-      .history-filter {
-        min-width: 0;
-        border: 0;
-        background: transparent;
-        color: var(--muted);
-        border-radius: 11px;
-        padding: 9px 4px;
-        font-size: 10px;
-        font-weight: 900;
-        white-space: nowrap;
-        cursor: pointer;
-      }
-      .history-filter.active {
-        color: #0b0d12;
-        background: #f4f5f8;
-        box-shadow: 0 5px 14px rgba(0, 0, 0, 0.18);
-      }
-      .history-filter[data-history-filter="Sleep"].active {
-        background: var(--sleep);
-      }
-      .history-filter[data-history-filter="Feed"].active {
-        background: var(--feed);
-      }
-      .history-filter[data-history-filter="Diaper"].active {
-        background: var(--diaper);
-      }
-      .history-filter[data-history-filter="Medicine"].active {
-        background: var(--medicine);
-      }
-      .handoff-card {
-        border: 1px solid var(--line);
-        background: #0f1218;
-        border-radius: 17px;
-        padding: 13px;
-        margin-bottom: 9px;
-      }
-      .handoff-title {
-        display: flex;
-        justify-content: space-between;
-        gap: 10px;
-        font-weight: 950;
-      }
-      .capsules {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        margin-top: 9px;
-      }
-      .capsule {
-        border: 1px solid var(--line);
-        background: var(--panel);
-        border-radius: 999px;
-        padding: 6px 9px;
-        font-size: 10px;
-        font-weight: 850;
-        color: var(--text);
-      }
-      .toast {
-        position: fixed;
-        z-index: 100;
-        left: 50%;
-        bottom: calc(18px + env(safe-area-inset-bottom));
-        transform: translate(-50%, 16px);
-        width: calc(100% - 30px);
-        max-width: 460px;
-        background: #f4f5f8;
-        color: #111318;
-        padding: 12px 14px;
-        border-radius: 14px;
-        font-size: 12px;
-        font-weight: 850;
-        text-align: center;
-        opacity: 0;
-        pointer-events: none;
-        transition: 0.18s;
-        box-shadow: var(--shadow);
-      }
-      .toast.show {
-        opacity: 1;
-        transform: translate(-50%, 0);
-      }
-      .toast.error {
-        background: #ffd9d9;
-        color: #5c1212;
-      }
-
-      @media (max-width: 380px) {
-        .app {
-          padding-left: 12px;
-          padding-right: 12px;
-          gap: 9px;
-        }
-        .brand h1 {
-          font-size: 28px;
-        }
-        .baby-tab {
-          min-height: 44px;
-          font-size: 15px;
-        }
-        .quick {
-          min-height: 82px;
-          border-radius: 18px;
-        }
-        .quick .icon {
-          font-size: 22px;
-        }
-        .quick .label {
-          font-size: 14px;
-        }
-        .quick .tiny {
-          font-size: 10px;
-        }
-        .summary-scroll {
-          padding: 15px 14px 12px;
-        }
-        .state-main {
-          font-size: 44px;
-        }
-        .state-sub {
-          font-size: 15px;
-        }
-        .summary-row {
-          grid-template-columns: 102px minmax(0, 1fr);
-          gap: 10px;
-          padding: 10px 0;
-        }
-        .row-label {
-          font-size: 11px;
-        }
-        .row-content {
-          font-size: 15px;
-        }
-        .row-content strong {
-          font-size: 17px;
-        }
-      }
-
-      /* V3.3 filing-tab summary */
-      .file-tabs {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 8px;
-        margin: 12px 0 0;
-        align-items: end;
-      }
-      .file-tab {
-        border: 0;
-        min-height: 64px;
-        border-radius: 18px 18px 11px 11px;
-        color: #0b0d12;
-        font-weight: 950;
-        cursor: pointer;
-        opacity: 0.62;
-        transform: translateY(6px);
-        transition: 0.16s ease;
-        box-shadow: 0 8px 18px rgba(0, 0, 0, 0.16);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 4px;
-        padding: 7px 4px 8px;
-      }
-      .file-tab .tab-icon {
-        font-size: 23px;
-        line-height: 1;
-      }
-      .file-tab .tab-label {
-        font-size: 11px;
-        line-height: 1;
-        font-weight: 950;
-        letter-spacing: -0.01em;
-      }
-      .file-tab[data-summary-tab="sleep"] {
-        background: linear-gradient(145deg, #bbb3ff, var(--sleep));
-      }
-      .file-tab[data-summary-tab="feed"] {
-        background: linear-gradient(145deg, #b0f1dc, var(--feed));
-      }
-      .file-tab[data-summary-tab="diaper"] {
-        background: linear-gradient(145deg, #ffe6ad, var(--diaper));
-      }
-      .file-tab[data-summary-tab="medicine"] {
-        background: linear-gradient(145deg, #ffc8dc, var(--medicine));
-      }
-      .file-tab.active {
-        opacity: 1;
-        transform: translateY(1px);
-        box-shadow:
-          inset 0 0 0 2px rgba(255, 255, 255, 0.3),
-          0 10px 22px rgba(0, 0, 0, 0.2);
-      }
-      .file-tab:active {
-        transform: translateY(2px) scale(0.98);
-      }
-      .file-panels {
-        border: 1px solid var(--line);
-        border-radius: 0 0 20px 20px;
-        background: rgba(10, 13, 19, 0.34);
-        overflow: hidden;
-        margin-bottom: 2px;
-      }
-      .file-panel {
-        display: none;
-        padding: 18px 16px 16px;
-        min-height: 260px;
-      }
-      .file-panel.active {
-        display: block;
-      }
-      .file-panel-title {
-        font-size: 21px;
-        font-weight: 950;
-        letter-spacing: -0.04em;
-        margin: 0 0 14px;
-      }
-      .panel-stat {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 10px 0;
-        border-bottom: 1px solid var(--line);
-      }
-      .panel-stat-label {
-        color: var(--muted);
-        font-size: 13px;
-        font-weight: 850;
-      }
-      .panel-stat-value {
-        font-size: 21px;
-        font-weight: 950;
-        letter-spacing: -0.04em;
-        text-align: right;
-      }
-      .panel-list {
-        display: grid;
-        gap: 1px;
-        margin: 6px 0 2px;
-      }
-      .panel-event {
-        width: 100%;
-        border: 0;
-        background: transparent;
-        color: var(--text);
-        padding: 8px 0;
-        display: grid;
-        grid-template-columns: 1fr auto;
-        gap: 10px;
-        text-align: left;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.055);
-        font-size: 13px;
-        font-weight: 800;
-        line-height: 1.25;
-      }
-      .panel-event:last-child {
-        border-bottom: 0;
-      }
-      .panel-event-time {
-        color: var(--muted);
-        white-space: nowrap;
-        font-weight: 750;
-      }
-      .panel-empty {
-        color: var(--muted);
-        font-size: 13px;
-        padding: 10px 0;
-      }
-      .panel-action {
-        width: 100%;
-        min-height: 46px;
-        border: 1px solid var(--line);
-        border-radius: 15px;
-        background: var(--panel2);
-        color: var(--text);
-        font-weight: 950;
-        margin-top: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-      }
-      .panel-action.sleep-action {
-        border-color: rgba(169, 156, 255, 0.35);
-        background: rgba(169, 156, 255, 0.12);
-        color: #ddd6ff;
-      }
-      .panel-action.feed-action {
-        border-color: rgba(141, 231, 201, 0.35);
-        background: rgba(141, 231, 201, 0.1);
-        color: #c8fae8;
-      }
-      .panel-action.diaper-action {
-        border-color: rgba(255, 215, 134, 0.35);
-        background: rgba(255, 215, 134, 0.1);
-        color: #ffe7b7;
-      }
-      .panel-action.medicine-action {
-        border-color: rgba(245, 174, 200, 0.35);
-        background: rgba(245, 174, 200, 0.1);
-        color: #ffd6e5;
-      }
-      .panel-action .action-sub {
-        font-size: 11px;
-        opacity: 0.7;
-        font-weight: 800;
-      }
-      .sleep-night-mini {
-        margin-top: 12px;
-        padding-top: 12px;
-        border-top: 1px solid var(--line);
-        display: grid;
-        grid-template-columns: 1fr auto;
-        gap: 8px;
-        align-items: baseline;
-      }
-      .sleep-night-mini .label {
-        color: var(--muted);
-        font-size: 12px;
-        font-weight: 850;
-      }
-      .sleep-night-mini .value {
-        font-size: 17px;
-        font-weight: 950;
-      }
-      .sleep-night-mini .sub {
-        grid-column: 1/-1;
-        color: var(--muted);
-        font-size: 11px;
-      }
-      .summary-row.file-last {
-        grid-template-columns: 110px minmax(0, 1fr);
-        padding: 10px 0;
-      }
-      .summary-row.file-last .row-label {
-        font-size: 11px;
-      }
-      .summary-row.file-last .row-content {
-        font-size: 15px;
-      }
-      @media (max-width: 380px) {
-        .file-tab {
-          min-height: 58px;
-        }
-        .file-tab .tab-icon {
-          font-size: 21px;
-        }
-        .file-tab .tab-label {
-          font-size: 10px;
-        }
-        .file-panel {
-          padding: 15px 13px 13px;
-          min-height: 230px;
-        }
-        .file-panel-title {
-          font-size: 19px;
-        }
-        .panel-stat-value {
-          font-size: 18px;
-        }
-      }
+      /* Sheets */
+      .backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(22, 33, 29, 0.45); display: none; align-items: flex-end; justify-content: center; padding: 12px 0 0; }
+      .backdrop.open { display: flex; }
+      .modal { width: min(100%, 560px); max-height: calc(100dvh - 24px - env(safe-area-inset-top)); overflow: auto; background: var(--card); border-radius: 28px 28px 0 0; padding: 20px 20px calc(24px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.18); }
+      .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+      .modal-head h3 { margin: 0; font-size: 24px; font-weight: 700; }
+      .close { width: 44px; height: 44px; border-radius: 22px; border: 0; background: var(--seg); font-size: 22px; line-height: 1; }
+      .note { margin: 0 0 14px; font-size: 14px; line-height: 1.45; color: var(--muted); }
+      .field { margin-bottom: 16px; }
+      .field label, .panel-stat-label, .sleep-night-mini .label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+      .input, .select, .textarea { width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); font-size: 16px; }
+      .textarea { min-height: 84px; resize: vertical; }
+      .seg { display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--seg); }
+      .seg button { flex: 1; min-height: 48px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-size: 16px; font-weight: 600; }
+      .seg button.selected { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip { height: 44px; padding: 0 14px; border-radius: 22px; border: 2px solid var(--line); background: var(--card); font-size: 15px; font-weight: 600; }
+      .chip.selected { border-color: var(--acc); background: var(--feed-bg); }
+      .when-text { margin-top: 10px; font-size: 15px; color: var(--muted); }
+      .when-text strong { color: var(--ink); }
+      .stepper { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; }
+      .stepper button { height: 48px; border: 0; border-radius: 14px; background: var(--seg); font-size: 24px; font-weight: 600; }
+      .amount { text-align: center; font-size: 20px; font-weight: 700; }
+      .two-col, .wake-window-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .primary, .secondary, .danger, .add-nap { display: block; width: 100%; min-height: 54px; margin-top: 10px; border: 0; border-radius: 16px; font-size: 17px; font-weight: 700; }
+      .primary { background: var(--acc); color: var(--acc-ink); }
+      .primary:disabled { opacity: 0.6; }
+      .secondary, .add-nap { background: var(--seg); color: var(--ink); }
+      .danger { background: var(--danger-bg); color: var(--danger); }
+      .divider { height: 1px; background: var(--line); margin: 18px 0; }
+      .insight-preview { margin-bottom: 16px; padding: 12px 14px; border-radius: 14px; background: var(--bg); font-size: 14px; line-height: 1.45; color: var(--muted); }
+      .panel-stat { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0; }
+      .panel-stat-label, .sleep-night-mini .label { margin: 0; }
+      .panel-stat-value, .sleep-night-mini .value { font-size: 16px; font-weight: 700; text-align: right; }
+      .today-card { margin-bottom: 14px; padding: 8px 14px; border-radius: 16px; background: var(--bg); }
+      .nap-list { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+      .nap-line { width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--sleep-bg); color: var(--sleep-ink); font-size: 15px; font-weight: 600; text-align: left; }
+      .row-sub { font-size: 14px; color: var(--muted); }
+      .sleep-night-mini { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; padding: 10px 0 0; border-top: 1px solid var(--line); }
+      .sleep-night-mini .sub { flex-basis: 100%; font-size: 14px; color: var(--muted); }
+      .history-filters { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; }
+      .history-filter { flex-shrink: 0; height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line); background: var(--card); font-size: 15px; font-weight: 600; }
+      .history-filter.active { background: var(--ink); border-color: var(--ink); color: #ffffff; }
+      .history-list { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+      .history-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 0; border-top: 1px solid var(--line); background: var(--card); text-align: left; }
+      .history-row:first-child { border-top: 0; }
+      .history-name { font-size: 16px; font-weight: 600; }
+      .history-detail { font-size: 14px; color: var(--muted); }
+      .history-time { font-size: 13px; color: var(--muted); text-align: right; }
+      .empty { padding: 24px 12px; text-align: center; font-size: 15px; color: var(--muted); }
+      .handoff-card { margin-bottom: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; }
+      .handoff-title { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; font-weight: 700; }
+      .capsules { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+      .capsule { padding: 6px 10px; border-radius: 999px; background: var(--bg); font-size: 13px; font-weight: 500; }
+      .toast { position: fixed; z-index: 100; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translate(-50%, -16px); width: calc(100% - 32px); max-width: 460px; padding: 14px 16px; border-radius: 16px; background: var(--ink); color: #ffffff; font-size: 15px; font-weight: 600; text-align: center; opacity: 0; pointer-events: none; transition: 0.18s; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); }
+      .toast.show { opacity: 1; transform: translate(-50%, 0); }
+      .toast.error { background: var(--danger); }
+      @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
     </style>
   </head>
   <body>
     <div class="app">
       <header class="topbar">
         <div class="brand">
-          <small id="dateLabel">TODAY</small>
+          <small id="dateLabel">Today</small>
           <h1>Baby Tracker</h1>
         </div>
         <button class="person-chip" id="personChip">Set up</button>
@@ -1067,149 +146,69 @@
         <button class="baby-tab selected" data-id="baby1">Malcolm</button
         ><button class="baby-tab" data-id="baby2">Baby 2</button>
       </div>
-      <section class="summary">
-        <div class="summary-scroll">
-          <div class="summary-head">
-            <div class="summary-head-left">
-              <span class="baby-badge" id="summaryBaby">Malcolm</span
-              ><span class="age" id="summaryAge"></span>
-            </div>
-            <button class="history-link" id="historyLink">History ›</button>
-          </div>
-          <div class="state-line">
-            <div class="state-copy">
-              <span class="state-label" id="stateLabel">AWAKE NOW</span>
-              <div class="state-sub" id="stateSub">Loading…</div>
-            </div>
-            <span class="state-main" id="stateMain">—</span>
-          </div>
-
-          <div
-            class="file-tabs"
-            id="summaryTabs"
-            aria-label="Summary categories"
-          >
-            <button
-              class="file-tab active"
-              type="button"
-              data-summary-tab="sleep"
-              aria-label="Sleep summary"
-              title="Sleep"
-            >
-              <span class="tab-icon">🌙</span
-              ><span class="tab-label">Sleep</span>
-            </button>
-            <button
-              class="file-tab"
-              type="button"
-              data-summary-tab="feed"
-              aria-label="Feed summary"
-              title="Feed"
-            >
-              <span class="tab-icon">🍼</span
-              ><span class="tab-label">Feed</span>
-            </button>
-            <button
-              class="file-tab"
-              type="button"
-              data-summary-tab="diaper"
-              aria-label="Diaper summary"
-              title="Diaper"
-            >
-              <span class="tab-icon">🧷</span
-              ><span class="tab-label">Diaper</span>
-            </button>
-            <button
-              class="file-tab"
-              type="button"
-              data-summary-tab="medicine"
-              aria-label="Medicine summary"
-              title="Medicine"
-            >
-              <span class="tab-icon">＋</span
-              ><span class="tab-label">Meds</span>
-            </button>
-          </div>
-          <div class="file-panels">
-            <div class="file-panel active" data-panel="sleep">
-              <h2 class="file-panel-title">Sleep Summary</h2>
-              <div class="panel-stat">
-                <span class="panel-stat-label">Naps today</span
-                ><span class="panel-stat-value" id="napSummary">—</span>
-              </div>
-              <div class="nap-list" id="napList"></div>
-              <button class="add-nap" id="addNap">+ Add nap</button>
-              <div class="sleep-night-mini clickable" id="lastNightRow">
-                <span class="label">Last night's sleep</span
-                ><span class="value" id="lastNightMain">—</span
-                ><span class="sub" id="lastNightSub"></span>
-              </div>
-              <button class="panel-action sleep-action" id="sleepQuick">
-                <span id="sleepActionLabel">Start Sleep</span
-                ><span
-                  class="action-sub hidden"
-                  id="sleepTiny"
-                  aria-hidden="true"
-                ></span>
-              </button>
-            </div>
-
-            <div class="file-panel" data-panel="feed">
-              <h2 class="file-panel-title">Feed Summary</h2>
-              <div class="panel-stat">
-                <span class="panel-stat-label">Today</span
-                ><span class="panel-stat-value" id="feedTodaySummary">—</span>
-              </div>
-              <div class="panel-list" id="feedTodayList"></div>
-              <div class="summary-row clickable file-last" id="lastFeedRow">
-                <div class="row-label">Last feed</div>
-                <div class="row-content" id="lastFeed">—</div>
-              </div>
-              <button class="panel-action feed-action" id="feedQuick">
-                <span>+ Add Feed</span
-                ><span class="action-sub" id="feedTiny">Add</span>
-              </button>
-            </div>
-
-            <div class="file-panel" data-panel="diaper">
-              <h2 class="file-panel-title">Diaper Summary</h2>
-              <div class="panel-stat">
-                <span class="panel-stat-label">Today</span
-                ><span class="panel-stat-value" id="diaperTodaySummary">—</span>
-              </div>
-              <div class="panel-list" id="diaperTodayList"></div>
-              <div class="summary-row clickable file-last" id="lastDiaperRow">
-                <div class="row-label">Last diaper</div>
-                <div class="row-content" id="lastDiaper">—</div>
-              </div>
-              <button class="panel-action diaper-action" id="diaperQuick">
-                <span>+ Add Diaper</span
-                ><span class="action-sub" id="diaperTiny">Add</span>
-              </button>
-            </div>
-
-            <div class="file-panel" data-panel="medicine">
-              <h2 class="file-panel-title">Medicine Summary</h2>
-              <div class="panel-stat">
-                <span class="panel-stat-label">Today</span
-                ><span class="panel-stat-value" id="medicineTodaySummary"
-                  >—</span
-                >
-              </div>
-              <div class="panel-list" id="medicineTodayList"></div>
-              <div class="summary-row clickable file-last" id="lastMedicineRow">
-                <div class="row-label">Last medicine</div>
-                <div class="row-content" id="lastMedicine">—</div>
-              </div>
-              <button class="panel-action medicine-action" id="medicineQuick">
-                <span>+ Add Medicine</span
-                ><span class="action-sub" id="medicineTiny">Add</span>
-              </button>
-            </div>
-          </div>
+      <section class="strip">
+        <div class="strip-who">
+          <span class="baby-badge" id="summaryBaby">Malcolm</span
+          ><span class="age" id="summaryAge"></span>
         </div>
-        <div class="sync-strip" id="syncStrip">Connecting to Supabase…</div>
+        <div class="strip-main">
+          <span id="stateLabel">Awake</span> <span id="stateMain">—</span>
+        </div>
+        <div class="state-sub" id="stateSub">Loading…</div>
       </section>
+      <div class="tl-head">
+        <span>Last 24 hours</span>
+        <button class="history-link" id="historyLink">All history ›</button>
+      </div>
+      <div class="timeline" id="timeline"></div>
+      <nav class="logbar" aria-label="Log an entry">
+        <div class="logbar-head">
+          <span id="logFor">Log</span>
+          <span class="sync-strip" id="syncStrip">Connecting…</span>
+        </div>
+        <div class="log-grid">
+          <button class="log-btn k-sleep" id="sleepOpen"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span>Sleep</span></button>
+          <button class="log-btn k-feed" id="feedQuick"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v3l2 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3z"/><path d="M7 13h10"/></svg><span>Feed</span></button>
+          <button class="log-btn k-diaper" id="diaperQuick"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg><span>Diaper</span></button>
+          <button class="log-btn k-meds" id="medicineQuick"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span>Meds</span></button>
+        </div>
+      </nav>
+    </div>
+
+    <!-- Still written to by render(); not shown in the timeline layout. -->
+    <div class="hidden" id="legacySummary">
+      <div id="feedTodayList"></div>
+      <div id="diaperTodayList"></div>
+      <div id="medicineTodayList"></div>
+      <div id="lastFeedRow"><div id="lastFeed"></div></div>
+      <div id="lastDiaperRow"><div id="lastDiaper"></div></div>
+      <div id="lastMedicineRow"><div id="lastMedicine"></div></div>
+      <span id="feedTiny"></span><span id="diaperTiny"></span><span id="medicineTiny"></span>
+    </div>
+
+    <div class="backdrop" id="sleepModal">
+      <div class="modal">
+        <div class="modal-head">
+          <h3>Sleep</h3>
+          <button class="close" data-close="sleepModal" aria-label="Close">×</button>
+        </div>
+        <button class="primary" id="sleepQuick">
+          <span id="sleepActionLabel">Start Sleep</span
+          ><span class="hidden" id="sleepTiny" aria-hidden="true"></span>
+        </button>
+        <button class="add-nap" id="addNap">Add a past sleep</button>
+        <div class="divider"></div>
+        <div class="panel-stat">
+          <span class="panel-stat-label">Naps today</span
+          ><span class="panel-stat-value" id="napSummary">—</span>
+        </div>
+        <div class="nap-list" id="napList"></div>
+        <div class="sleep-night-mini clickable" id="lastNightRow">
+          <span class="label">Last night's sleep</span
+          ><span class="value" id="lastNightMain">—</span
+          ><span class="sub" id="lastNightSub"></span>
+        </div>
+      </div>
     </div>
 
     <div class="backdrop" id="setupModal">
@@ -1253,8 +252,8 @@
         <div class="field">
           <label>Feed type</label>
           <div class="seg" id="feedKinds">
-            <button class="selected" data-feed-kind="Liquid">🍼 Liquid</button
-            ><button data-feed-kind="Solid">🍽️ Solid</button>
+            <button class="selected" data-feed-kind="Liquid">Bottle</button
+            ><button data-feed-kind="Solid">Solid food</button>
           </div>
         </div>
         <div id="liquidFeedFields">
@@ -1299,16 +298,14 @@
         </div>
         <div class="field">
           <label>When?</label>
-          <div class="seg">
-            <button class="selected" data-feed-mode="now">Now</button
-            ><button data-feed-mode="manual">Choose time</button>
-          </div>
+          <div class="chips" data-when="feed"><button type="button" class="chip selected" data-ago="0">Just now</button><button type="button" class="chip" data-ago="5">5 min ago</button><button type="button" class="chip" data-ago="15">15 min ago</button><button type="button" class="chip" data-ago="30">30 min ago</button><button type="button" class="chip" data-ago="60">1 hour ago</button><button type="button" class="chip" data-ago="other">Other time</button></div>
           <input
             class="input hidden"
             id="feedTime"
             type="datetime-local"
             style="margin-top: 9px"
           />
+          <div class="when-text" id="feedWhenText"></div>
         </div>
         <button class="primary" id="saveFeed">Save Feed</button>
       </div>
@@ -1330,16 +327,14 @@
         </div>
         <div class="field">
           <label>When?</label>
-          <div class="seg">
-            <button class="selected" data-diaper-mode="now">Now</button
-            ><button data-diaper-mode="manual">Choose time</button>
-          </div>
+          <div class="chips" data-when="diaper"><button type="button" class="chip selected" data-ago="0">Just now</button><button type="button" class="chip" data-ago="5">5 min ago</button><button type="button" class="chip" data-ago="15">15 min ago</button><button type="button" class="chip" data-ago="30">30 min ago</button><button type="button" class="chip" data-ago="60">1 hour ago</button><button type="button" class="chip" data-ago="other">Other time</button></div>
           <input
             class="input hidden"
             id="diaperTime"
             type="datetime-local"
             style="margin-top: 9px"
           />
+          <div class="when-text" id="diaperWhenText"></div>
         </div>
         <button class="primary" id="saveDiaper">Save Diaper</button>
       </div>
@@ -1380,16 +375,14 @@
         </div>
         <div class="field">
           <label>When?</label>
-          <div class="seg">
-            <button class="selected" data-med-mode="now">Now</button
-            ><button data-med-mode="manual">Choose time</button>
-          </div>
+          <div class="chips" data-when="med"><button type="button" class="chip selected" data-ago="0">Just now</button><button type="button" class="chip" data-ago="5">5 min ago</button><button type="button" class="chip" data-ago="15">15 min ago</button><button type="button" class="chip" data-ago="30">30 min ago</button><button type="button" class="chip" data-ago="60">1 hour ago</button><button type="button" class="chip" data-ago="other">Other time</button></div>
           <input
             class="input hidden"
             id="medicineTime"
             type="datetime-local"
             style="margin-top: 9px"
           />
+          <div class="when-text" id="medWhenText"></div>
         </div>
         <button class="primary" id="saveMedicine">Save Medicine</button>
       </div>
@@ -1431,6 +424,11 @@
         <div class="modal-head">
           <h3>History</h3>
           <button class="close" data-close="historyModal">×</button>
+        </div>
+        <div class="today-card">
+          <div class="panel-stat"><span class="panel-stat-label">Feeds today</span><span class="panel-stat-value" id="feedTodaySummary">—</span></div>
+          <div class="panel-stat"><span class="panel-stat-label">Diapers today</span><span class="panel-stat-value" id="diaperTodaySummary">—</span></div>
+          <div class="panel-stat"><span class="panel-stat-label">Medicine today</span><span class="panel-stat-value" id="medicineTodaySummary">—</span></div>
         </div>
         <div class="history-filters" id="historyFilters">
           <button class="history-filter active" data-history-filter="All">
@@ -1997,6 +995,97 @@
           renderSync();
         }
 
+        // "When?" chips: minutes ago, or "other" for the date and time picker.
+        const whenAgo = { feed: 0, diaper: 0, med: 0 };
+        const whenInput = { feed: "feedTime", diaper: "diaperTime", med: "medicineTime" };
+        function resolveWhen(kind) {
+          const a = whenAgo[kind];
+          return a === "other"
+            ? inputToIso($(whenInput[kind]).value)
+            : new Date(Date.now() - a * 60000).toISOString();
+        }
+        function renderWhen(kind) {
+          document
+            .querySelectorAll(`[data-when="${kind}"] .chip`)
+            .forEach((b) =>
+              b.classList.toggle("selected", b.dataset.ago === String(whenAgo[kind])),
+            );
+          $(whenInput[kind]).classList.toggle("hidden", whenAgo[kind] !== "other");
+          const iso = resolveWhen(kind);
+          $(`${kind}WhenText`).innerHTML = iso
+            ? `Saves as <strong>${esc(new Date(iso).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }))} at ${esc(clock(iso))}</strong>`
+            : "Choose a date and time.";
+        }
+        function setWhen(kind, ago) {
+          whenAgo[kind] = ago;
+          renderWhen(kind);
+        }
+        document.querySelectorAll("[data-when]").forEach((box) => {
+          const kind = box.dataset.when;
+          box.querySelectorAll(".chip").forEach(
+            (b) =>
+              (b.onclick = () =>
+                setWhen(kind, b.dataset.ago === "other" ? "other" : Number(b.dataset.ago))),
+          );
+          $(whenInput[kind]).addEventListener("input", () => renderWhen(kind));
+        });
+
+        // Home timeline: everything from the last 24 hours, newest first.
+        const ICON_PATHS = {
+          Sleep: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+          Feed: '<path d="M9 3h6v3l2 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3z"/><path d="M7 13h10"/>',
+          Diaper: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+          Medicine: '<path d="M12 5v14M5 12h14"/>',
+        };
+        function ico(type) {
+          const k = { Sleep: "sleep", Feed: "feed", Diaper: "diaper" }[type] || "meds";
+          return `<span class="ico k-${k}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[type] || ICON_PATHS.Medicine}</svg></span>`;
+        }
+        function timelineText(e) {
+          const who = e.recordedBy ? ` · ${e.recordedBy}` : "";
+          if (e.type === "Sleep") {
+            if (!e.endTime) return `Fell asleep${who}`;
+            const mins = Math.round((new Date(e.endTime) - new Date(e.startTime)) / 60000);
+            return `Slept ${duration(mins)} · until ${clock(e.endTime)}`;
+          }
+          if (e.type === "Feed")
+            return (e.feedKind || "Liquid") === "Solid"
+              ? `${feedLabel(e)}${who}`
+              : `Bottle, ${displayMilk(e.amount)}${who}`;
+          if (e.type === "Diaper")
+            return `${e.details === "Both" ? "Wet and dirty" : e.details || "Changed"} diaper${who}`;
+          return `${e.medicine || "Medicine"}, ${e.amount} ${e.unit}${who}`;
+        }
+        let timelineHtml = null;
+        function renderTimeline() {
+          const now = Date.now(),
+            from = now - 86400000;
+          const rows = state.events
+            .filter((e) => {
+              const st = new Date(e.startTime).getTime();
+              if (!(st <= now)) return false;
+              const en = e.type === "Sleep" ? (e.endTime ? new Date(e.endTime).getTime() : now) : st;
+              return en >= from;
+            })
+            .sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
+          let html = '<div class="tl-now"><span>Now</span><i></i></div>',
+            day = new Date().toDateString();
+          for (const e of rows) {
+            const d = new Date(e.startTime).toDateString();
+            if (d !== day) {
+              day = d;
+              html += `<div class="tl-day">${esc(dateShort(e.startTime))}</div>`;
+            }
+            html += `<button class="tl-row" type="button" data-panel-event-id="${esc(e.id)}"><span class="tl-time">${esc(clock(e.startTime))}</span>${ico(e.type)}<span class="tl-text">${esc(timelineText(e))}</span></button>`;
+          }
+          if (!rows.length)
+            html += '<div class="empty">Nothing logged in the last 24 hours.</div>';
+          if (html !== timelineHtml) {
+            timelineHtml = html;
+            $("timeline").innerHTML = html;
+          }
+        }
+
         function setSummaryTab(tab) {
           if (!["sleep", "feed", "diaper", "medicine"].includes(tab))
             tab = "sleep";
@@ -2287,8 +1376,7 @@
               weekday: "short",
               month: "short",
               day: "numeric",
-            })
-            .toUpperCase();
+            });
           $("personChip").textContent = state.member?.display_name || "Set up";
           $("babyTabs").innerHTML = state.babies.length
             ? state.babies
@@ -2310,14 +1398,14 @@
             const future =
               new Date(a.active.startTime).getTime() > Date.now() + 60000;
             if (future) {
-              $("stateLabel").textContent = "SLEEP ENTRY OPEN";
+              $("stateLabel").textContent = "Sleep entry open";
               $("stateMain").textContent = clock(a.active.startTime);
               $("stateSub").textContent =
                 "This open sleep starts in the future · tap Sleep to correct it";
               $("sleepTiny").textContent = "Fix";
               $("sleepActionLabel").textContent = "Correct Sleep";
             } else {
-              $("stateLabel").textContent = "SLEEPING NOW";
+              $("stateLabel").textContent = "Sleeping";
               $("stateMain").textContent = duration(since(a.active.startTime));
               $("stateSub").textContent =
                 `Started ${clock(a.active.startTime)} · ${a.active.recordedBy || ""}`;
@@ -2326,7 +1414,7 @@
             }
           } else {
             const aw = a.lastSleep ? since(a.lastSleep.endTime) : null;
-            $("stateLabel").textContent = "AWAKE NOW";
+            $("stateLabel").textContent = "Awake";
             $("stateMain").textContent = aw == null ? "—" : duration(aw);
             const plan = wakePlan(a, baby);
             if (a.lastSleep) {
@@ -2394,6 +1482,8 @@
           $("medicineTiny").textContent = a.lastMed
             ? ago(a.lastMed.startTime)
             : "Add";
+          $("logFor").textContent = `Log for ${baby.name || "baby"}`;
+          renderTimeline();
           renderTabbedSummaries(a);
           renderSync();
         }
@@ -2593,8 +1683,11 @@
           }
         };
 
+        $("sleepOpen").onclick = () =>
+          openModal(state.member ? "sleepModal" : "setupModal");
         $("sleepQuick").onclick = async () => {
           if (!state.member) return openModal("setupModal");
+          closeModal("sleepModal");
           const a = analytics();
           if (a.active) {
             if (new Date(a.active.startTime).getTime() > Date.now() + 60000) {
@@ -2701,10 +1794,8 @@
           $("mealNotes").value = "";
           setFeedKind(feedKind);
           setMealSize(mealSize);
-          feedMode = "now";
-          setModeButtons("feed");
-          $("feedTime").classList.add("hidden");
           $("feedTime").value = localInput();
+          setWhen("feed", 0);
           openModal("feedModal");
         }
         $("feedQuick").onclick = openFeed;
@@ -2733,7 +1824,7 @@
         );
         $("saveFeed").onclick = async () => {
           const time =
-            feedMode === "now" ? isoNow() : inputToIso($("feedTime").value);
+            resolveWhen("feed");
           if (!time) return showToast("Choose a valid time.", true);
           if (isFutureTime(time)) return showToast(futureTimeMessage(time), true);
           let amount = null,
@@ -2785,10 +1876,8 @@
 
         $("diaperQuick").onclick = () => {
           diaperType = "Wet";
-          diaperMode = "now";
-          setModeButtons("diaper");
-          $("diaperTime").classList.add("hidden");
           $("diaperTime").value = localInput();
+          setWhen("diaper", 0);
           document
             .querySelectorAll("#diaperTypes button")
             .forEach((x) =>
@@ -2815,7 +1904,7 @@
         );
         $("saveDiaper").onclick = async () => {
           const time =
-            diaperMode === "now" ? isoNow() : inputToIso($("diaperTime").value);
+            resolveWhen("diaper");
           if (!time) return showToast("Choose a valid time.", true);
           if (isFutureTime(time)) return showToast(futureTimeMessage(time), true);
           const e = {
@@ -2852,10 +1941,8 @@
           $("medicineAmount").value =
             localStorage.getItem(LS.medAmount) || "3.75";
           $("medicineUnit").value = localStorage.getItem(LS.medUnit) || "mL";
-          medMode = "now";
-          setModeButtons("med");
-          $("medicineTime").classList.add("hidden");
           $("medicineTime").value = localInput();
+          setWhen("med", 0);
           openModal("medicineModal");
         };
         document.querySelectorAll("[data-med-mode]").forEach(
@@ -2870,10 +1957,7 @@
           const medicine = $("medicineName").value.trim(),
             amount = Number($("medicineAmount").value),
             unit = $("medicineUnit").value,
-            time =
-              medMode === "now"
-                ? isoNow()
-                : inputToIso($("medicineTime").value);
+            time = resolveWhen("med");
           if (!medicine) return showToast("Enter the medicine name.", true);
           if (!Number.isFinite(amount) || amount <= 0)
             return showToast("Enter a valid dose.", true);
@@ -2943,6 +2027,7 @@
           $(id).value = value;
         }
         function openNewNap() {
+          closeModal("sleepModal");
           sleepEditMode = "new";
           editingSleep = null;
           sleepOngoing = false;
@@ -2968,6 +2053,7 @@
         }
         function openSleepEdit(e) {
           if (!e) return;
+          closeModal("sleepModal");
           sleepEditMode = "edit";
           editingSleep = e;
           populateBabySelect("sleepBaby", e.babyId);
@@ -3090,6 +2176,7 @@
             }),
         );
         function openHistory() {
+          closeModal("sleepModal");
           renderHistory();
           openModal("historyModal");
         }
@@ -3140,7 +2227,7 @@
                   : e.type === "Diaper"
                     ? `${e.details} · ${e.recordedBy}`
                     : `${e.medicine} · ${e.amount} ${e.unit}`;
-          return `<button class="history-row" data-id="${e.id}"><span class="history-icon">${icon}</span><span><span class="history-name">${esc(e.type === "Medicine" ? e.medicine : e.type === "Feed" ? ((e.feedKind || "Liquid") === "Solid" ? "Meal" : "Bottle") : e.type)}</span><br><span class="history-detail">${esc(detail)}</span></span><span class="history-time">${esc(dateShort(e.startTime))}<br>${esc(clock(e.startTime))}</span></button>`;
+          return `<button class="history-row" data-id="${e.id}">${ico(e.type)}<span><span class="history-name">${esc(e.type === "Medicine" ? e.medicine : e.type === "Feed" ? ((e.feedKind || "Liquid") === "Solid" ? "Meal" : "Bottle") : e.type)}</span><br><span class="history-detail">${esc(detail)}</span></span><span class="history-time">${esc(dateShort(e.startTime))}<br>${esc(clock(e.startTime))}</span></button>`;
         }
         function renderEventFeedFields() {
           const kind = $("eventFeedKind").value;
@@ -3315,7 +2402,7 @@
           $("settingsNapEnd").value = String(b.nap_end_hour ?? 18);
           $("settingsMilk").value = localStorage.getItem(LS.milk) || "oz";
           $("connectionInfo").textContent =
-            `Supabase V3.4.1 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
+            `Version 3.5.0 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
           openModal("settingsModal");
         }
         $("saveSettings").onclick = async () => {
