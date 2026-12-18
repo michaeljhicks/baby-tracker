@@ -2091,12 +2091,8 @@
                 .join("")
             : '<div class="panel-empty">No feeds yet today</div>';
 
-          const wet = diapers.filter(
-              (e) => e.details === "Wet" || e.details === "Both",
-            ).length,
-            dirty = diapers.filter(
-              (e) => e.details === "Dirty" || e.details === "Both",
-            ).length,
+          const wet = diapers.filter((e) => e.details === "Wet").length,
+            dirty = diapers.filter((e) => e.details === "Dirty").length,
             both = diapers.filter((e) => e.details === "Both").length;
           $("diaperTodaySummary").textContent =
             `${wet} wet · ${dirty} dirty · ${both} both`;
