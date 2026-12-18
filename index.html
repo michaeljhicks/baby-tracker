@@ -1729,6 +1729,12 @@
           const x = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
           return x.toISOString().slice(0, 16);
         }
+        function isFutureTime(iso) {
+          return !!iso && new Date(iso).getTime() > Date.now() + 60000;
+        }
+        function futureTimeMessage(iso) {
+          return `${new Date(iso).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} at ${clock(iso)} is in the future. Check the date.`;
+        }
         function inputToIso(v) {
           const d = new Date(v);
           return Number.isNaN(d.getTime()) ? null : d.toISOString();
@@ -2727,6 +2733,7 @@
           const time =
             feedMode === "now" ? isoNow() : inputToIso($("feedTime").value);
           if (!time) return showToast("Choose a valid time.", true);
+          if (isFutureTime(time)) return showToast(futureTimeMessage(time), true);
           let amount = null,
             unit = "",
             notes = "";
@@ -2808,6 +2815,7 @@
           const time =
             diaperMode === "now" ? isoNow() : inputToIso($("diaperTime").value);
           if (!time) return showToast("Choose a valid time.", true);
+          if (isFutureTime(time)) return showToast(futureTimeMessage(time), true);
           const e = {
             id: makeId(),
             babyId: state.selectedBabyId,
@@ -2868,6 +2876,7 @@
           if (!Number.isFinite(amount) || amount <= 0)
             return showToast("Enter a valid dose.", true);
           if (!time) return showToast("Choose a valid time.", true);
+          if (isFutureTime(time)) return showToast(futureTimeMessage(time), true);
           localStorage.setItem(LS.medName, medicine);
           localStorage.setItem(LS.medAmount, String(amount));
           localStorage.setItem(LS.medUnit, unit);
@@ -2990,6 +2999,8 @@
             start = inputToIso($("sleepStart").value),
             end = sleepOngoing ? null : inputToIso($("sleepEnd").value);
           if (!start) return showToast("Choose a valid start time.", true);
+          if (isFutureTime(start)) return showToast(futureTimeMessage(start), true);
+          if (isFutureTime(end)) return showToast(futureTimeMessage(end), true);
           if (end && new Date(end) <= new Date(start))
             return showToast("End time must be after start time.", true);
           const mins = end
@@ -3169,6 +3180,7 @@
           const babyId = $("eventBaby").value,
             start = inputToIso($("eventTime").value);
           if (!start) return showToast("Choose a valid time.", true);
+          if (isFutureTime(start)) return showToast(futureTimeMessage(start), true);
           const p = { baby_id: babyId, start_time: start };
           if (editingEvent.type === "Feed") {
             const kind = $("eventFeedKind").value;
