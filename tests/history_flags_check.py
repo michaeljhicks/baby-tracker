@@ -68,6 +68,7 @@ async def open_page(browser, path, rows, now):
     page = await ctx.new_page()
     await page.clock.install(time=now)
     await page.route('**/supabase.js', lambda r: r.fulfill(body=STUB.replace('__ROWS__', rows), content_type='application/javascript'))
+    await page.route('https://api.open-meteo.com/**', lambda r: r.abort())  # keep the test offline
     page.errs = []
     page.on('pageerror', lambda e: page.errs.append(str(e)))
     await page.goto('file://' + path)
