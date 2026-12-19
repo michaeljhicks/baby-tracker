@@ -40,6 +40,10 @@
       .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
       .brand { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .brand small { font-size: 15px; font-weight: 500; color: var(--muted); }
+      /* Weather sits apart from the date: a rule between them, darker text, bold temperatures. */
+      .brand .wx { margin-left: 8px; padding-left: 8px; border-left: 1.5px solid #aab5af; color: var(--ink); }
+      .brand .wx b { font-weight: 700; }
+      @media (max-width: 374px) { .brand small { font-size: 14px; } }
       .person-chip { flex-shrink: 0; }
       .brand h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
       .person-chip { height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line); background: var(--card); font-size: 15px; font-weight: 600; }
@@ -144,7 +148,7 @@
       <header class="topbar">
         <div class="brand">
           <small id="dateLabel">Today</small
-          ><small class="hidden" id="weatherLabel"></small>
+          ><small class="wx hidden" id="weatherLabel"></small>
           <h1>Baby Tracker</h1>
         </div>
         <button class="person-chip" id="personChip">Set up</button>
@@ -1465,7 +1469,7 @@
           const hi = Math.round(w.hi),
             lo = Math.round(w.lo),
             word = weatherWord(w.code);
-          el.textContent = ` · ${hi}°/${lo}°${word ? ` ${word}` : ""}`;
+          el.innerHTML = `<b>${hi}°/${lo}°</b>${word ? ` ${esc(word)}` : ""}`;
           el.title = `${WEATHER.place} today: high ${hi}°, low ${lo}°${word ? `, ${word.toLowerCase()}` : ""}`;
         }
         let weatherBusy = false,
