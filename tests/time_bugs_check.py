@@ -42,6 +42,7 @@ async def run(path, label):
         page=await ctx.new_page()
         await page.clock.install(time='2026-12-18T07:14:00Z')  # 12:14 AM Denver
         await page.route('**/supabase.js', lambda r: r.fulfill(body=STUB, content_type='application/javascript'))
+        await page.route('https://api.open-meteo.com/**', lambda r: r.abort())  # keep the test offline
         errs=[]; page.on('pageerror', lambda e: errs.append(str(e)))
         await page.goto('file://'+path)
         await page.wait_for_function("document.getElementById('personChip').textContent==='Tester'")
