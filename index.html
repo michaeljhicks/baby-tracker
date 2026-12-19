@@ -122,6 +122,9 @@
       .history-name { font-size: 16px; font-weight: 600; }
       .history-detail { font-size: 14px; color: var(--muted); }
       .history-time { font-size: 13px; color: var(--muted); text-align: right; }
+      .future-note { margin-bottom: 12px; padding: 12px; border-radius: 12px; background: var(--danger-bg); color: var(--danger); font-size: 14px; font-weight: 600; }
+      .future-tag { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--danger); }
+      .tl-future { display: block; width: 100%; min-height: 44px; margin: 6px 0 2px; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--danger-bg); color: var(--danger); font-size: 14px; font-weight: 600; text-align: left; }
       .empty { padding: 24px 12px; text-align: center; font-size: 15px; color: var(--muted); }
       .handoff-card { margin-bottom: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; }
       .handoff-title { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; font-weight: 700; }
@@ -443,6 +446,7 @@
             Meds
           </button>
         </div>
+        <div class="future-note hidden" id="historyFutureNote"></div>
         <div class="history-list" id="historyList"></div>
       </div>
     </div>
@@ -764,6 +768,31 @@
             r = m % 60;
           return h ? `${h}h ${String(r).padStart(2, "0")}m` : `${r}m`;
         }
+        // Minutes between two times, counted the way the clock shows them
+        // (seconds dropped), so 6:50 PM to 8:48 PM always reads 1h 58m.
+        function minutesBetween(start, end) {
+          const s = Math.floor(new Date(start).getTime() / 60000),
+            e = Math.floor(new Date(end).getTime() / 60000);
+          return Number.isFinite(s) && Number.isFinite(e) ? Math.max(0, e - s) : 0;
+        }
+        // When a sleep ended. Names the day if it is not the day the sleep started.
+        function endClock(e) {
+          return new Date(e.startTime).toDateString() ===
+            new Date(e.endTime).toDateString()
+            ? clock(e.endTime)
+            : `${dateShort(e.endTime)} ${clock(e.endTime)}`;
+        }
+        // An entry dated ahead of the clock. Home and the Today totals skip these.
+        function isFutureEvent(e) {
+          return isFutureTime(e?.startTime) || isFutureTime(e?.endTime);
+        }
+        function futureNoteText(n) {
+          return n === 1
+            ? "1 entry has a future time"
+            : `${n} entries have a future time`;
+        }
+        // A sleep longer than this is almost always one nobody ended.
+        const LONG_SLEEP_MINUTES = 16 * 60;
         function since(v) {
           if (!v) return null;
           return Math.max(
@@ -1045,8 +1074,8 @@
           const who = e.recordedBy ? ` · ${e.recordedBy}` : "";
           if (e.type === "Sleep") {
             if (!e.endTime) return `Fell asleep${who}`;
-            const mins = Math.round((new Date(e.endTime) - new Date(e.startTime)) / 60000);
-            return `Slept ${duration(mins)} · until ${clock(e.endTime)}`;
+            const mins = minutesBetween(e.startTime, e.endTime);
+            return `Slept ${duration(mins)} · until ${endClock(e)}`;
           }
           if (e.type === "Feed")
             return (e.feedKind || "Liquid") === "Solid"
@@ -1068,8 +1097,12 @@
               return en >= from;
             })
             .sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
-          let html = '<div class="tl-now"><span>Now</span><i></i></div>',
+          const ahead = state.events.filter(isFutureEvent).length;
+          let html = ahead
+              ? `<button class="tl-future" type="button" data-open-history>${futureNoteText(ahead)}, so ${ahead === 1 ? "it is" : "they are"} hidden here. Review ›</button>`
+              : "",
             day = new Date().toDateString();
+          html += '<div class="tl-now"><span>Now</span><i></i></div>';
           for (const e of rows) {
             const d = new Date(e.startTime).toDateString();
             if (d !== day) {
@@ -1080,6 +1113,9 @@
           }
           if (!rows.length)
             html += '<div class="empty">Nothing logged in the last 24 hours.</div>';
+          $("timeline").onclick = (ev) => {
+            if (ev.target.closest("[data-open-history]")) openHistory();
+          };
           if (html !== timelineHtml) {
             timelineHtml = html;
             $("timeline").innerHTML = html;
@@ -1276,7 +1312,7 @@
               en = e.endTime ? new Date(e.endTime).getTime() : nowMs;
             if (!Number.isFinite(st) || !Number.isFinite(en) || en < st)
               continue;
-            const dm = Math.max(0, Math.round((en - st) / 60000)),
+            const dm = minutesBetween(st, en),
               x = { ...e, durationMinutes: dm };
             if (st >= napStart.getTime() && st < napEnd.getTime()) {
               naps.push(x);
@@ -1442,7 +1478,7 @@
             ? a.naps
                 .map(
                   (n, i) =>
-                    `<button class="nap-line" data-event-id="${n.id}">Nap ${i + 1} · ${clock(n.startTime)}–${n.endTime ? clock(n.endTime) : "Now"} · ${duration(n.endTime ? n.durationMinutes : since(n.startTime))} ›</button>`,
+                    `<button class="nap-line" data-event-id="${n.id}">Nap ${i + 1} · ${clock(n.startTime)}–${n.endTime ? endClock(n) : "Now"} · ${duration(n.endTime ? n.durationMinutes : since(n.startTime))} ›</button>`,
                 )
                 .join("")
             : '<span class="row-sub">No naps yet today</span>';
@@ -1698,12 +1734,15 @@
               return openSleepEdit(a.active);
             }
             const end = isoNow(),
-              mins = Math.max(
-                0,
-                Math.round(
-                  (new Date(end) - new Date(a.active.startTime)) / 60000,
-                ),
+              mins = minutesBetween(a.active.startTime, end);
+            if (mins > LONG_SLEEP_MINUTES) {
+              openSleepEdit(a.active);
+              setSleepStatus(false);
+              return showToast(
+                `This sleep has been running ${duration(mins)}. Check when it really ended.`,
+                true,
               );
+            }
             const before = { ...a.active };
             Object.assign(a.active, { endTime: end, durationMinutes: mins });
             render();
@@ -2031,6 +2070,7 @@
           sleepEditMode = "new";
           editingSleep = null;
           sleepOngoing = false;
+          longSleepOk = "";
           const baby = currentBaby(),
             now = new Date(),
             ns = babyDayStart(baby, now),
@@ -2051,11 +2091,14 @@
           setSleepStatus(false);
           openModal("sleepEditModal");
         }
+        // Start and end of a long sleep the person has already confirmed.
+        let longSleepOk = "";
         function openSleepEdit(e) {
           if (!e) return;
           closeModal("sleepModal");
           sleepEditMode = "edit";
           editingSleep = e;
+          longSleepOk = "";
           populateBabySelect("sleepBaby", e.babyId);
           $("sleepEditTitle").textContent = "Correct Sleep";
           $("sleepEditNote").textContent =
@@ -2090,9 +2133,14 @@
           if (isFutureTime(end)) return showToast(futureTimeMessage(end), true);
           if (end && new Date(end) <= new Date(start))
             return showToast("End time must be after start time.", true);
-          const mins = end
-            ? Math.max(0, Math.round((new Date(end) - new Date(start)) / 60000))
-            : null;
+          const mins = end ? minutesBetween(start, end) : null;
+          if (mins > LONG_SLEEP_MINUTES && longSleepOk !== `${start}|${end}`) {
+            longSleepOk = `${start}|${end}`;
+            return showToast(
+              `That is a ${duration(mins)} sleep. Check the dates, or tap Save again to keep it.`,
+              true,
+            );
+          }
           if (sleepEditMode === "new") {
             const e = {
               id: makeId(),
@@ -2196,6 +2244,11 @@
             historyFilter === "All"
               ? "No activity yet."
               : `No ${historyFilter === "Medicine" ? "medicine" : historyFilter.toLowerCase()} history yet.`;
+          const ahead = rows.filter(isFutureEvent).length;
+          $("historyFutureNote").classList.toggle("hidden", !ahead);
+          $("historyFutureNote").textContent = ahead
+            ? `${futureNoteText(ahead)}, so ${ahead === 1 ? "it is" : "they are"} hidden from Home and today's totals. Tap ${ahead === 1 ? "it" : "each one"} to fix the date.`
+            : "";
           $("historyList").innerHTML = rows.length
             ? rows.map(historyRow).join("")
             : `<div class="empty">${emptyLabel}</div>`;
@@ -2220,14 +2273,14 @@
             detail =
               e.type === "Sleep"
                 ? e.endTime
-                  ? `${clock(e.startTime)}–${clock(e.endTime)} · ${duration(e.durationMinutes)}`
+                  ? `${clock(e.startTime)}–${endClock(e)} · ${duration(minutesBetween(e.startTime, e.endTime))}`
                   : `Started ${clock(e.startTime)} · sleeping`
                 : e.type === "Feed"
                   ? `${feedLabel(e)} · ${e.recordedBy}`
                   : e.type === "Diaper"
                     ? `${e.details} · ${e.recordedBy}`
                     : `${e.medicine} · ${e.amount} ${e.unit}`;
-          return `<button class="history-row" data-id="${e.id}">${ico(e.type)}<span><span class="history-name">${esc(e.type === "Medicine" ? e.medicine : e.type === "Feed" ? ((e.feedKind || "Liquid") === "Solid" ? "Meal" : "Bottle") : e.type)}</span><br><span class="history-detail">${esc(detail)}</span></span><span class="history-time">${esc(dateShort(e.startTime))}<br>${esc(clock(e.startTime))}</span></button>`;
+          return `<button class="history-row" data-id="${e.id}">${ico(e.type)}<span><span class="history-name">${esc(e.type === "Medicine" ? e.medicine : e.type === "Feed" ? ((e.feedKind || "Liquid") === "Solid" ? "Meal" : "Bottle") : e.type)}</span><br><span class="history-detail">${esc(detail)}</span>${isFutureEvent(e) ? '<span class="future-tag">Future time · tap to fix</span>' : ""}</span><span class="history-time">${esc(dateShort(e.startTime))}<br>${esc(clock(e.startTime))}</span></button>`;
         }
         function renderEventFeedFields() {
           const kind = $("eventFeedKind").value;
