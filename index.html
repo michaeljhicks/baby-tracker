@@ -264,6 +264,7 @@
           <label>Feed type</label>
           <div class="seg" id="feedKinds">
             <button class="selected" data-feed-kind="Liquid">Bottle</button
+            ><button data-feed-kind="Breast">Breast milk</button
             ><button data-feed-kind="Solid">Solid food</button>
           </div>
         </div>
@@ -284,16 +285,16 @@
             </div>
           </div>
         </div>
-        <div id="solidFeedFields" class="hidden">
+        <div id="sizedFeedFields" class="hidden">
           <div class="field">
-            <label>Meal size</label>
+            <label id="mealSizeLabel">Meal size</label>
             <div class="seg three" id="mealSizes">
               <button data-meal-size="Small">Small</button
               ><button class="selected" data-meal-size="Medium">Medium</button
               ><button data-meal-size="Large">Large</button>
             </div>
           </div>
-          <div class="field">
+          <div class="field" id="mealNotesField">
             <label
               >Meal notes
               <span style="font-weight: 600; opacity: 0.7"
@@ -477,8 +478,9 @@
           <div class="field">
             <label>Feed type</label
             ><select class="select" id="eventFeedKind">
-              <option value="Liquid">Liquid</option>
-              <option value="Solid">Solid</option>
+              <option value="Liquid">Bottle</option>
+              <option value="Breast">Breast milk</option>
+              <option value="Solid">Solid food</option>
             </select>
           </div>
           <div id="eventLiquidFields">
@@ -493,16 +495,16 @@
               />
             </div>
           </div>
-          <div id="eventSolidFields" class="hidden">
+          <div id="eventSizedFields" class="hidden">
             <div class="field">
-              <label>Meal size</label
+              <label id="eventMealSizeLabel">Meal size</label
               ><select class="select" id="eventMealSize">
                 <option>Small</option>
                 <option>Medium</option>
                 <option>Large</option>
               </select>
             </div>
-            <div class="field">
+            <div class="field" id="eventMealNotesField">
               <label>Meal notes</label
               ><textarea
                 class="textarea"
@@ -850,7 +852,17 @@
               notes = String(e.mealNotes || "").trim();
             return `${size} meal${includeNotes && notes ? ` · ${notes}` : ""}`;
           }
+          if (e.feedKind === "Breast")
+            return `Breast milk${e.mealSize ? ` · ${e.mealSize}` : ""}`;
           return displayMilk(e.amount);
+        }
+        // Breast milk and solid food are logged by size (Small, Medium, Large), bottles by ounces.
+        function hasFeedSize(kind) {
+          return kind === "Solid" || kind === "Breast";
+        }
+        function feedEmoji(e) {
+          const kind = (e && e.feedKind) || "Liquid";
+          return kind === "Solid" ? "🍽️" : kind === "Breast" ? "🤱" : "🍼";
         }
         function currentBaby() {
           return (
@@ -906,7 +918,7 @@
             details: e.details || null,
             feed_kind: e.type === "Feed" ? e.feedKind || "Liquid" : null,
             meal_size:
-              e.type === "Feed" && e.feedKind === "Solid"
+              e.type === "Feed" && hasFeedSize(e.feedKind)
                 ? e.mealSize || null
                 : null,
             meal_notes:
@@ -1090,10 +1102,13 @@
             const mins = minutesBetween(e.startTime, e.endTime);
             return `Slept ${duration(mins)} · until ${endClock(e)}`;
           }
-          if (e.type === "Feed")
+          if (e.type === "Feed") {
+            if (e.feedKind === "Breast")
+              return `Breast milk${e.mealSize ? `, ${e.mealSize.toLowerCase()}` : ""}${who}`;
             return (e.feedKind || "Liquid") === "Solid"
               ? `${feedLabel(e)}${who}`
               : `Bottle, ${displayMilk(e.amount)}${who}`;
+          }
           if (e.type === "Diaper")
             return `${e.details === "Both" ? "Wet and dirty" : e.details || "Changed"} diaper${who}`;
           return `${e.medicine || "Medicine"}, ${e.amount} ${e.unit}${who}`;
@@ -1201,7 +1216,8 @@
           const liquid = feeds.filter(
               (e) => (e.feedKind || "Liquid") === "Liquid",
             ),
-            solids = feeds.filter((e) => (e.feedKind || "Liquid") === "Solid");
+            solids = feeds.filter((e) => (e.feedKind || "Liquid") === "Solid"),
+            breast = feeds.filter((e) => e.feedKind === "Breast");
           const ounces = liquid.reduce(
             (n, e) => n + (Number(e.amount) || 0),
             0,
@@ -1213,6 +1229,7 @@
               details.push(
                 `${solids.length} ${solids.length === 1 ? "Meal" : "Meals"}`,
               );
+            if (breast.length) details.push(`${breast.length} Breast milk`);
             if (liquid.length) details.push(displayMilk(ounces));
             feedSummary = `${feeds.length} ${feeds.length === 1 ? "Feed" : "Feeds"}${details.length ? `: ${details.join(" | ")}` : ""}`;
           }
@@ -1222,7 +1239,7 @@
                 .map((e) =>
                   eventButton(
                     e,
-                    `${(e.feedKind || "Liquid") === "Solid" ? "🍽️" : "🍼"} ${feedLabel(e)}`,
+                    `${feedEmoji(e)} ${feedLabel(e)}`,
                     clock(e.startTime),
                   ),
                 )
@@ -1908,7 +1925,7 @@
         };
 
         function setFeedKind(kind) {
-          feedKind = kind === "Solid" ? "Solid" : "Liquid";
+          feedKind = hasFeedSize(kind) ? kind : "Liquid";
           document
             .querySelectorAll("[data-feed-kind]")
             .forEach((b) =>
@@ -1918,7 +1935,10 @@
             "hidden",
             feedKind !== "Liquid",
           );
-          $("solidFeedFields").classList.toggle("hidden", feedKind !== "Solid");
+          $("sizedFeedFields").classList.toggle("hidden", !hasFeedSize(feedKind));
+          $("mealNotesField").classList.toggle("hidden", feedKind !== "Solid");
+          $("mealSizeLabel").textContent =
+            feedKind === "Breast" ? "Feed size" : "Meal size";
         }
         function setMealSize(size) {
           mealSize = ["Small", "Medium", "Large"].includes(size)
@@ -1998,7 +2018,7 @@
             recordedBy: state.member.display_name,
             details: "",
             feedKind,
-            mealSize: feedKind === "Solid" ? mealSize : "",
+            mealSize: hasFeedSize(feedKind) ? mealSize : "",
             mealNotes: feedKind === "Solid" ? notes : "",
           };
           state.events.unshift(e);
@@ -2010,7 +2030,13 @@
               action: "insert",
               payload: denormalizeInsert(e),
             });
-            showToast(feedKind === "Solid" ? "Meal saved" : "Bottle saved");
+            showToast(
+              e.feedKind === "Solid"
+                ? "Meal saved"
+                : e.feedKind === "Breast"
+                  ? "Breast milk saved"
+                  : "Bottle saved",
+            );
           } catch (err) {
             state.events = state.events.filter((x) => x.id !== e.id);
             render();
@@ -2369,9 +2395,7 @@
               e.type === "Sleep"
                 ? "☾"
                 : e.type === "Feed"
-                  ? (e.feedKind || "Liquid") === "Solid"
-                    ? "🍽️"
-                    : "🍼"
+                  ? feedEmoji(e)
                   : e.type === "Diaper"
                     ? "🧷"
                     : "＋",
@@ -2381,16 +2405,19 @@
                   ? `${clock(e.startTime)}–${endClock(e)} · ${duration(minutesBetween(e.startTime, e.endTime))}`
                   : `Started ${clock(e.startTime)} · sleeping`
                 : e.type === "Feed"
-                  ? `${feedLabel(e)} · ${e.recordedBy}`
+                  ? `${e.feedKind === "Breast" ? e.mealSize || "Feed" : feedLabel(e)} · ${e.recordedBy}`
                   : e.type === "Diaper"
                     ? `${e.details} · ${e.recordedBy}`
                     : `${e.medicine} · ${e.amount} ${e.unit}`;
-          return `<button class="history-row" data-id="${e.id}">${ico(e.type)}<span><span class="history-name">${esc(e.type === "Medicine" ? e.medicine : e.type === "Feed" ? ((e.feedKind || "Liquid") === "Solid" ? "Meal" : "Bottle") : e.type)}</span><br><span class="history-detail">${esc(detail)}</span>${isFutureEvent(e) ? '<span class="future-tag">Future time · tap to fix</span>' : ""}</span><span class="history-time">${esc(dateShort(e.startTime))}<br>${esc(clock(e.startTime))}</span></button>`;
+          return `<button class="history-row" data-id="${e.id}">${ico(e.type)}<span><span class="history-name">${esc(e.type === "Medicine" ? e.medicine : e.type === "Feed" ? ((e.feedKind || "Liquid") === "Solid" ? "Meal" : e.feedKind === "Breast" ? "Breast milk" : "Bottle") : e.type)}</span><br><span class="history-detail">${esc(detail)}</span>${isFutureEvent(e) ? '<span class="future-tag">Future time · tap to fix</span>' : ""}</span><span class="history-time">${esc(dateShort(e.startTime))}<br>${esc(clock(e.startTime))}</span></button>`;
         }
         function renderEventFeedFields() {
           const kind = $("eventFeedKind").value;
           $("eventLiquidFields").classList.toggle("hidden", kind !== "Liquid");
-          $("eventSolidFields").classList.toggle("hidden", kind !== "Solid");
+          $("eventSizedFields").classList.toggle("hidden", !hasFeedSize(kind));
+          $("eventMealNotesField").classList.toggle("hidden", kind !== "Solid");
+          $("eventMealSizeLabel").textContent =
+            kind === "Breast" ? "Feed size" : "Meal size";
         }
         $("eventFeedKind").onchange = renderEventFeedFields;
         function openEventOrSleep(e) {
@@ -2444,11 +2471,14 @@
               });
             } else {
               Object.assign(p, {
-                feed_kind: "Solid",
+                feed_kind: kind === "Breast" ? "Breast" : "Solid",
                 amount: null,
                 unit: null,
                 meal_size: $("eventMealSize").value,
-                meal_notes: $("eventMealNotes").value.trim() || null,
+                meal_notes:
+                  kind === "Solid"
+                    ? $("eventMealNotes").value.trim() || null
+                    : null,
                 medicine: null,
               });
             }
@@ -2653,7 +2683,7 @@
               : a.lastSleep
                 ? `Awake · ${duration(since(a.lastSleep.endTime))}`
                 : "Awake";
-          return `<div class="handoff-card"><div class="handoff-title"><span>${esc(b.name)}</span><span>${esc(status)}</span></div><div class="capsules"><span class="capsule">${a.lastFeed && a.lastFeed.feedKind === "Solid" ? "🍽️" : "🍼"} ${a.lastFeed ? `${esc(feedLabel(a.lastFeed, false))} · ${ago(a.lastFeed.startTime)}` : "No feed"}</span><span class="capsule">🧷 ${a.lastDiaper ? `${esc(a.lastDiaper.details)} · ${ago(a.lastDiaper.startTime)}` : "No diaper"}</span><span class="capsule">＋ ${a.lastMed ? `${esc(a.lastMed.medicine)} · ${ago(a.lastMed.startTime)}` : "No meds in 24h"}</span></div></div>`;
+          return `<div class="handoff-card"><div class="handoff-title"><span>${esc(b.name)}</span><span>${esc(status)}</span></div><div class="capsules"><span class="capsule">${feedEmoji(a.lastFeed)} ${a.lastFeed ? `${esc(feedLabel(a.lastFeed, false))} · ${ago(a.lastFeed.startTime)}` : "No feed"}</span><span class="capsule">🧷 ${a.lastDiaper ? `${esc(a.lastDiaper.details)} · ${ago(a.lastDiaper.startTime)}` : "No diaper"}</span><span class="capsule">＋ ${a.lastMed ? `${esc(a.lastMed.medicine)} · ${ago(a.lastMed.startTime)}` : "No meds in 24h"}</span></div></div>`;
         }
 
         window.addEventListener("online", () => {
