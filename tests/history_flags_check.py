@@ -98,7 +98,7 @@ async def run(path, shots):
         await page.click('#timeline .tl-future'); await page.wait_for_timeout(150)
         check('home: the warning opens History', await page.locator('#historyModal.open').count(), 1)
         check('history: warning above the list', await t('historyFutureNote'),
-              "3 entries have a future time, so they are hidden from Home and today's totals. Tap each one to fix the date.")
+              "3 entries have a future time, so they are hidden from Home and the 24-hour totals. Tap each one to fix the date.")
         check('history: rows', flat(await lines(page.locator('#historyList .history-row'))), [
             'Diaper | Wet · Michael | Future time · tap to fix | Today | 11:55 PM',
             'Diaper | Wet · Michael | Future time · tap to fix | Today | 11:54 PM',
