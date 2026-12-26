@@ -100,9 +100,9 @@ async def run(path, shots):
         check('history: warning above the list', await t('historyFutureNote'),
               "3 entries have a future time, so they are hidden from Home and the 24-hour totals. Tap each one to fix the date.")
         check('history: rows', flat(await lines(page.locator('#historyList .history-row'))), [
-            'Diaper | Wet · Michael | Future time · tap to fix | Today | 11:55 PM',
-            'Diaper | Wet · Michael | Future time · tap to fix | Today | 11:54 PM',
-            'Diaper | Wet · Michael | Future time · tap to fix | Today | 11:54 PM',
+            'Diaper | Pee · Michael | Future time · tap to fix | Today | 11:55 PM',
+            'Diaper | Pee · Michael | Future time · tap to fix | Today | 11:54 PM',
+            'Diaper | Pee · Michael | Future time · tap to fix | Today | 11:54 PM',
             'Sleep | 6:50 PM–8:48 PM · 1h 58m | Today | 6:50 PM',
             'Bottle | 2 oz · Michael | Today | 7:58 AM',
             'Sleep | 4:30 AM–7:50 AM · 3h 20m | Today | 4:30 AM',
@@ -117,7 +117,7 @@ async def run(path, shots):
         await page.click('#historyList .history-row >> nth=0'); await page.fill('#eventTime', '2026-12-17T23:55'); await page.click('#saveEventEdit'); await page.wait_for_timeout(300)
         check('fix one: home now counts two', await page.inner_text('#timeline .tl-future'),
               '2 entries have a future time, so they are hidden here. Review ›')
-        check('fix one: the diaper is back on Home', flat(await lines(page.locator('#timeline .tl-row')))[3], '11:55 PM | Wet diaper · Michael')
+        check('fix one: the diaper is back on Home', flat(await lines(page.locator('#timeline .tl-row')))[3], '11:55 PM | Diaper, pee · Michael')
         # a sleep longer than 16 hours is questioned once, then allowed
         await page.wait_for_timeout(2700); await page.click('#sleepOpen'); await page.wait_for_timeout(100); await page.click('#addNap')
         await page.fill('#sleepStart', '2026-12-17T01:00'); await page.fill('#sleepEnd', '2026-12-18T02:00'); await page.click('#saveSleepEdit'); await page.wait_for_timeout(200)

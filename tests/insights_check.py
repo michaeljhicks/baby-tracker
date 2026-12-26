@@ -239,6 +239,32 @@ async def run(path, shots):
         check('page 3: no script errors', page.errs, [])
         await page.context.close()
 
+        # ---- 8b. diaper kinds are called Pee, Poop and Both when logging, on Home and in All history
+        #          (and Pee pee, Poo poo, Poopy pee pee in Insights); the database still gets Wet, Dirty, Both
+        page = await open_page(b, path, ROWS, NOW, BABIES)
+        t = lambda i: page.inner_text('#' + i)
+        await page.click('#diaperQuick'); await page.wait_for_timeout(100)
+        check('diaper names: the three choices when logging', [await page.locator('#diaperTypes button').all_inner_texts(), await page.inner_text('#diaperTypes .selected')], [['Pee', 'Poop', 'Both'], 'Pee'])
+        await page.click('#diaperTypes button:has-text("Poop")'); await page.click('#saveDiaper'); await page.wait_for_timeout(300)
+        w = await page.evaluate('window.__writes[window.__writes.length - 1]')
+        check('diaper names: saved under the same value as before', [await t('toast'), w['p']['type'], w['p']['details']], ['Diaper saved', 'Diaper', 'Dirty'])
+        home = [flat(r) for r in await page.locator('#timeline .tl-row').all_inner_texts()]
+        check('diaper names: Home timeline', [home[0].split(' | ')[1], [r.split(' | ')[1] for r in home if 'Diaper' in r][1:4]],
+              ['Diaper, poop · Tester', ['Diaper, pee · Alison', 'Diaper, pee · Alison', 'Diaper, both · Alison']])
+        await page.click('#historyLink'); await page.wait_for_timeout(150); await page.click('#historyFilters [data-history-filter="Diaper"]'); await page.wait_for_timeout(100)
+        check('diaper names: All history', [' | '.join(flat(r).split(' | ')[:2]) for r in (await page.locator('#historyList .history-row').all_inner_texts())[:5]],
+              ['Diaper | Poop · Tester', 'Diaper | Pee · Alison', 'Diaper | Pee · Alison', 'Diaper | Both · Alison', 'Diaper | Poop · Alison'])
+        await page.click('#historyList .history-row >> nth=0'); await page.wait_for_timeout(150)
+        check('diaper names: the edit sheet opens on the right one', [await page.locator('#eventDiaper option').all_inner_texts(), await page.input_value('#eventDiaper'), await page.inner_text('#eventDiaper option:checked')],
+              [['Pee', 'Poop', 'Both'], 'Dirty', 'Poop'])
+        await page.select_option('#eventDiaper', label='Both'); await page.click('#saveEventEdit'); await page.wait_for_timeout(300)
+        w = await page.evaluate('window.__writes[window.__writes.length - 1]')
+        check('diaper names: a correction saves the same value as before', [w['op'], w['p']['details'], flat(await page.inner_text('#timeline .tl-row >> nth=0')).split(' | ')[1]], ['update', 'Both', 'Diaper, both · Tester'])
+        await page.wait_for_timeout(2700); await open_insights(page); await toggle(page, 'diaper')
+        check('diaper names: Insights uses the long names', (await tiles(page, 'diaper'))[1:], ['Pee pee = 2', 'Poo poo = 1', 'Poopy pee pee = 2', 'Last change = just now (Poopy pee pee · 4:16 PM)'])
+        check('page 3b: no script errors', page.errs, [])
+        await page.context.close()
+
         # ---- 9. nothing logged at all: clean empty states, no made-up numbers
         page = await open_page(b, path, '[]', NOW, '[' + baby('baby1', 'Clark', '2026-12-10') + ']')
         await open_insights(page)

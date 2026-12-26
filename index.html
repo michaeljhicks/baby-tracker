@@ -483,8 +483,8 @@
         <div class="field">
           <label>Type</label>
           <div class="seg three" id="diaperTypes">
-            <button class="selected" data-diaper="Wet">Wet</button
-            ><button data-diaper="Dirty">Dirty</button
+            <button class="selected" data-diaper="Wet">Pee</button
+            ><button data-diaper="Dirty">Poop</button
             ><button data-diaper="Both">Both</button>
           </div>
         </div>
@@ -706,9 +706,9 @@
           <div class="field">
             <label>Diaper type</label
             ><select class="select" id="eventDiaper">
-              <option>Wet</option>
-              <option>Dirty</option>
-              <option>Both</option>
+              <option value="Wet">Pee</option>
+              <option value="Dirty">Poop</option>
+              <option value="Both">Both</option>
             </select>
           </div>
         </div>
@@ -1302,7 +1302,7 @@
               : `Bottle, ${displayMilk(e.amount)}${who}`;
           }
           if (e.type === "Diaper")
-            return `${e.details === "Both" ? "Wet and dirty" : e.details || "Changed"} diaper${who}`;
+            return `Diaper${e.details ? `, ${diaperLabel(e.details).toLowerCase()}` : ""}${who}`;
           return `${e.medicine || "Medicine"}, ${e.amount} ${e.unit}${who}`;
         }
         let timelineHtml = null;
@@ -1503,8 +1503,12 @@
           }
           return c;
         }
-        // The family's names for the three kinds of diaper, as shown in Insights.
-        // (The database still stores Wet, Dirty and Both.)
+        // The family's names for the three kinds of diaper. The database still stores
+        // Wet, Dirty and Both; only the words on screen differ.
+        // Everyday name: logging, Home, All history and the edit sheet.
+        const DIAPER_LABEL = { Wet: "Pee", Dirty: "Poop", Both: "Both" };
+        const diaperLabel = (kind) => DIAPER_LABEL[kind] || kind || "Diaper";
+        // Long name: the Diapers section of Insights.
         const DIAPER_NAME = { Wet: "Pee pee", Dirty: "Poo poo", Both: "Poopy pee pee" };
         // A wet and dirty diaper is one change, counted once under "both".
         function diaperCounts(diapers) {
@@ -1581,13 +1585,13 @@
             dirty = diapers.filter((e) => e.details === "Dirty").length,
             both = diapers.filter((e) => e.details === "Both").length;
           $("diaperTodaySummary").textContent =
-            `${wet} wet · ${dirty} dirty · ${both} both`;
+            `${wet} pee · ${dirty} poop · ${both} both`;
           $("diaperTodayList").innerHTML = diapers.length
             ? diapers
                 .map((e) =>
                   eventButton(
                     e,
-                    `🧷 ${e.details || "Diaper"}`,
+                    `🧷 ${diaperLabel(e.details)}`,
                     clock(e.startTime),
                   ),
                 )
@@ -1952,7 +1956,7 @@
             "lastDiaper",
             a.lastDiaper,
             a.lastDiaper
-              ? `${a.lastDiaper.details || "Diaper"} · ${eventTime(a.lastDiaper.startTime)}`
+              ? `${diaperLabel(a.lastDiaper.details)} · ${eventTime(a.lastDiaper.startTime)}`
               : "No diaper recorded",
           );
           renderLast(
@@ -4005,7 +4009,7 @@
                 : e.type === "Feed"
                   ? `${e.feedKind === "Breast" ? e.mealSize || "Feed" : feedLabel(e)} · ${e.recordedBy}`
                   : e.type === "Diaper"
-                    ? `${e.details} · ${e.recordedBy}`
+                    ? `${diaperLabel(e.details)} · ${e.recordedBy}`
                     : `${e.medicine} · ${e.amount} ${e.unit}`;
           return `<button class="history-row" data-id="${e.id}">${ico(e.type)}<span><span class="history-name">${esc(e.type === "Medicine" ? e.medicine : e.type === "Feed" ? ((e.feedKind || "Liquid") === "Solid" ? "Meal" : e.feedKind === "Breast" ? "Breast milk" : "Bottle") : e.type)}</span><br><span class="history-detail">${esc(detail)}</span>${isFutureEvent(e) ? '<span class="future-tag">Future time · tap to fix</span>' : ""}</span><span class="history-time">${esc(dateShort(e.startTime))}<br>${esc(clock(e.startTime))}</span></button>`;
         }
@@ -4188,7 +4192,7 @@
           $("settingsNapEnd").value = String(b.nap_end_hour ?? 18);
           $("settingsMilk").value = localStorage.getItem(LS.milk) || "oz";
           $("connectionInfo").textContent =
-            `Version 3.7.1 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
+            `Version 3.7.2 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
           openModal("settingsModal");
         }
         $("saveSettings").onclick = async () => {
@@ -4281,7 +4285,7 @@
               : a.lastSleep
                 ? `Awake · ${duration(since(a.lastSleep.endTime))}`
                 : "Awake";
-          return `<div class="handoff-card"><div class="handoff-title"><span>${esc(b.name)}</span><span>${esc(status)}</span></div><div class="capsules"><span class="capsule">${feedEmoji(a.lastFeed)} ${a.lastFeed ? `${esc(feedLabel(a.lastFeed, false))} · ${ago(a.lastFeed.startTime)}` : "No feed"}</span><span class="capsule">🧷 ${a.lastDiaper ? `${esc(a.lastDiaper.details)} · ${ago(a.lastDiaper.startTime)}` : "No diaper"}</span><span class="capsule">＋ ${a.lastMed ? `${esc(a.lastMed.medicine)} · ${ago(a.lastMed.startTime)}` : "No meds in 24h"}</span></div></div>`;
+          return `<div class="handoff-card"><div class="handoff-title"><span>${esc(b.name)}</span><span>${esc(status)}</span></div><div class="capsules"><span class="capsule">${feedEmoji(a.lastFeed)} ${a.lastFeed ? `${esc(feedLabel(a.lastFeed, false))} · ${ago(a.lastFeed.startTime)}` : "No feed"}</span><span class="capsule">🧷 ${a.lastDiaper ? `${esc(diaperLabel(a.lastDiaper.details))} · ${ago(a.lastDiaper.startTime)}` : "No diaper"}</span><span class="capsule">＋ ${a.lastMed ? `${esc(a.lastMed.medicine)} · ${ago(a.lastMed.startTime)}` : "No meds in 24h"}</span></div></div>`;
         }
 
         window.addEventListener("online", () => {
