@@ -76,7 +76,7 @@ async def run(path, label):
         # H: edit existing to future
         out['G2 timeline']=[r.replace('\n',' ') for r in await page.locator('#timeline .tl-row').all_inner_texts()]; await page.wait_for_timeout(2700); await shot('home_after'); await page.click('#historyLink'); await page.wait_for_timeout(100); await shot('history'); await page.click('#historyModal [data-close]'); await page.click('#timeline .tl-row >> nth=1'); await page.fill('#eventTime','2026-12-19T01:00'); await page.click('#saveEventEdit'); await page.wait_for_timeout(200)
         out['H edit to future']=await toast()
-        # I: after 6 AM the day rolls over
+        # I: after 6 AM naps start over; feeds and diapers keep counting the past 24 hours
         await page.click('#eventEditModal [data-close]')
         await page.clock.set_fixed_time('2026-12-18T13:30:00Z'); await page.clock.run_for(11000)
         out['I at 6:30 AM']={'diaper':await t('diaperTodaySummary'),'feed':await t('feedTodaySummary'),'naps':await t('napSummary'),'last':(await t('lastDiaper')).replace('\n',' ')}

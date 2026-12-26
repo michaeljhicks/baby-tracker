@@ -115,6 +115,26 @@
       .panel-stat-label, .sleep-night-mini .label { margin: 0; }
       .panel-stat-value, .sleep-night-mini .value { font-size: 16px; font-weight: 700; text-align: right; }
       .today-card { margin-bottom: 14px; padding: 8px 14px; border-radius: 16px; background: var(--bg); }
+      .sleep-day { padding: 8px 0 10px; }
+      .sleep-day.split { margin-top: 4px; border-top: 1px solid var(--line); }
+      .card-head { padding: 6px 0 4px; }
+      .sleep-day-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+      .sleep-day-range { font-weight: 500; letter-spacing: 0; text-transform: none; }
+      .sleep-day-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+      .sleep-day-totals small { display: block; font-size: 13px; color: var(--muted); }
+      .sleep-day-totals strong { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+      .sleep-day-totals .asleep { color: var(--sleep-ink); }
+      .sleep-bar { display: flex; gap: 2px; height: 8px; margin: 8px 0 6px; border-radius: 999px; overflow: hidden; background: var(--seg); }
+      .sleep-bar i { display: block; min-width: 0; }
+      .sleep-bar .asleep, .sleep-dot.asleep { background: #5a5fd6; }
+      .sleep-bar .awake, .sleep-dot.awake { background: #d9a93a; }
+      .sleep-day-legend { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
+      .sleep-dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; }
+      .weight-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; }
+      .weight-info { min-width: 0; }
+      .weight-line { margin-top: 2px; font-size: 14px; color: var(--muted); }
+      .weight-line strong { font-size: 16px; font-weight: 700; color: var(--ink); }
+      .weight-btn { flex-shrink: 0; height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line); background: var(--card); color: var(--acc); font-size: 15px; font-weight: 600; }
       .nap-list { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
       .nap-line { width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--sleep-bg); color: var(--sleep-ink); font-size: 15px; font-weight: 600; text-align: left; }
       .row-sub { font-size: 14px; color: var(--muted); }
@@ -438,9 +458,22 @@
           <button class="close" data-close="historyModal">×</button>
         </div>
         <div class="today-card">
-          <div class="panel-stat"><span class="panel-stat-label">Feeds today</span><span class="panel-stat-value" id="feedTodaySummary">—</span></div>
-          <div class="panel-stat"><span class="panel-stat-label">Diapers today</span><span class="panel-stat-value" id="diaperTodaySummary">—</span></div>
-          <div class="panel-stat"><span class="panel-stat-label">Medicine today</span><span class="panel-stat-value" id="medicineTodaySummary">—</span></div>
+          <div class="sleep-day-head card-head"><span>Past 24 hours</span><span class="sleep-day-range" id="last24Range"></span></div>
+          <div class="panel-stat"><span class="panel-stat-label">Feeds</span><span class="panel-stat-value" id="feedTodaySummary">—</span></div>
+          <div class="panel-stat"><span class="panel-stat-label">Diapers</span><span class="panel-stat-value" id="diaperTodaySummary">—</span></div>
+          <div class="panel-stat"><span class="panel-stat-label">Medicine</span><span class="panel-stat-value" id="medicineTodaySummary">—</span></div>
+          <div id="sleepLast24"></div>
+        </div>
+        <div class="today-card" id="sleepYesterday"></div>
+        <div class="today-card">
+          <div class="weight-row">
+            <div class="weight-info">
+              <span class="panel-stat-label">Weight</span>
+              <div class="weight-line"><strong id="weightValue">—</strong></div>
+              <div class="weight-line" id="weightWhen"></div>
+            </div>
+            <button class="weight-btn" type="button" id="weightOpen">Add</button>
+          </div>
         </div>
         <div class="history-filters" id="historyFilters">
           <button class="history-filter active" data-history-filter="All">
@@ -457,6 +490,31 @@
         </div>
         <div class="future-note hidden" id="historyFutureNote"></div>
         <div class="history-list" id="historyList"></div>
+      </div>
+    </div>
+
+    <div class="backdrop" id="weightModal">
+      <div class="modal">
+        <div class="modal-head">
+          <h3 id="weightTitle">Weight</h3>
+          <button class="close" data-close="weightModal">×</button>
+        </div>
+        <p class="note" id="weightNote"></p>
+        <div class="two-col">
+          <div class="field">
+            <label for="weightLb">Pounds</label
+            ><input class="input" id="weightLb" type="number" inputmode="numeric" min="0" max="99" step="1" placeholder="0" />
+          </div>
+          <div class="field">
+            <label for="weightOz">Ounces</label
+            ><input class="input" id="weightOz" type="number" inputmode="decimal" min="0" max="15.9" step="0.1" placeholder="0" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="weightDate">Date weighed</label
+          ><input class="input" id="weightDate" type="date" />
+        </div>
+        <button class="primary" id="saveWeight">Save Weight</button>
       </div>
     </div>
 
@@ -797,7 +855,7 @@
             ? clock(e.endTime)
             : `${dateShort(e.endTime)} ${clock(e.endTime)}`;
         }
-        // An entry dated ahead of the clock. Home and the Today totals skip these.
+        // An entry dated ahead of the clock. Home and the 24-hour totals skip these.
         function isFutureEvent(e) {
           return isFutureTime(e?.startTime) || isFutureTime(e?.endTime);
         }
@@ -1176,25 +1234,25 @@
         setSummaryTab(activeSummaryTab);
 
         // The baby's "day" starts at the morning hour from Settings (default 6 AM),
-        // not at midnight, so late-night entries still count toward Today.
+        // not at midnight. Naps today and last night's sleep are split on it.
         function babyDayStart(baby = currentBaby(), now = new Date()) {
           const d = new Date(now);
           d.setHours(Number(baby?.nap_start_hour ?? 6), 0, 0, 0);
           if (now < d) d.setDate(d.getDate() - 1);
           return d;
         }
-        function isTodayEvent(e) {
-          if (!e?.startTime) return false;
-          return new Date(e.startTime).getTime() >= babyDayStart().getTime();
-        }
-        function todayOfType(type) {
+        // Feeds, diapers and medicine are counted over the 24 hours up to this
+        // minute, by the clock: at 4:38 PM that is 4:39 PM yesterday through 4:38 PM
+        // today. Nothing resets at midnight or in the morning.
+        function last24OfType(type) {
+          const now = Date.now(),
+            firstMinute = Math.floor(now / 60000) - 1439;
           return state.events
-            .filter(
-              (e) =>
-                e.type === type &&
-                isTodayEvent(e) &&
-                new Date(e.startTime).getTime() <= Date.now(),
-            )
+            .filter((e) => {
+              if (e.type !== type || !e.startTime) return false;
+              const at = new Date(e.startTime).getTime();
+              return at <= now && Math.floor(at / 60000) >= firstMinute;
+            })
             .sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
         }
         function eventButton(e, label, timeText) {
@@ -1210,9 +1268,9 @@
           );
         }
         function renderTabbedSummaries(a) {
-          const feeds = todayOfType("Feed"),
-            diapers = todayOfType("Diaper"),
-            meds = todayOfType("Medicine");
+          const feeds = last24OfType("Feed"),
+            diapers = last24OfType("Diaper"),
+            meds = last24OfType("Medicine");
           const liquid = feeds.filter(
               (e) => (e.feedKind || "Liquid") === "Liquid",
             ),
@@ -1244,7 +1302,7 @@
                   ),
                 )
                 .join("")
-            : '<div class="panel-empty">No feeds yet today</div>';
+            : '<div class="panel-empty">No feeds in the past 24 hours</div>';
 
           const wet = diapers.filter((e) => e.details === "Wet").length,
             dirty = diapers.filter((e) => e.details === "Dirty").length,
@@ -1261,7 +1319,7 @@
                   ),
                 )
                 .join("")
-            : '<div class="panel-empty">No diaper changes yet today</div>';
+            : '<div class="panel-empty">No diaper changes in the past 24 hours</div>';
 
           $("medicineTodaySummary").textContent = meds.length
             ? `${meds.length} ${meds.length === 1 ? "dose" : "doses"}`
@@ -1276,7 +1334,7 @@
                   ),
                 )
                 .join("")
-            : '<div class="panel-empty">No medicine yet today</div>';
+            : '<div class="panel-empty">No medicine in the past 24 hours</div>';
           bindPanelEvents();
           setSummaryTab(activeSummaryTab);
         }
@@ -1643,6 +1701,8 @@
           $("logFor").textContent = `Log for ${baby.name || "baby"}`;
           renderTimeline();
           renderTabbedSummaries(a);
+          renderSleepDays();
+          renderWeight();
           renderSync();
         }
         function renderLast(id, e, main) {
@@ -2357,8 +2417,186 @@
         function openHistory() {
           closeModal("sleepModal");
           renderHistory();
+          renderSleepDays();
+          renderWeight();
           openModal("historyModal");
         }
+
+        // Sleep inside one stretch of time, in whole clock minutes. A sleep that
+        // crosses midnight counts only the part inside the stretch, a sleep still
+        // running counts up to now, and overlapping entries are not counted twice.
+        function sleepInWindow(fromMs, toMs, events = state.events) {
+          const minute = (v) => Math.floor(new Date(v).getTime() / 60000),
+            nowMin = Math.floor(Date.now() / 60000),
+            from = Math.floor(fromMs / 60000),
+            to = Math.min(Math.floor(toMs / 60000), nowMin);
+          const spans = events
+            .filter((e) => e.type === "Sleep" && e.startTime)
+            .map((e) => [
+              Math.max(from, minute(e.startTime)),
+              Math.min(to, e.endTime ? minute(e.endTime) : nowMin),
+            ])
+            .filter(([start, end]) => end > start)
+            .sort((a, b) => a[0] - b[0]);
+          let asleep = 0,
+            edge = from;
+          for (const [start, end] of spans) {
+            const begin = Math.max(start, edge);
+            if (end > begin) {
+              asleep += end - begin;
+              edge = end;
+            }
+          }
+          const total = Math.max(0, to - from);
+          return { total, asleep, awake: total - asleep };
+        }
+        // Two stretches: the 24 hours up to this minute, and all of yesterday
+        // (the calendar day, midnight to midnight).
+        function sleepDays(now = new Date()) {
+          const today = new Date(now);
+          today.setHours(0, 0, 0, 0);
+          const yesterday = new Date(today);
+          yesterday.setDate(yesterday.getDate() - 1);
+          // At 4:38 PM the 24 hours are 4:39 PM yesterday through 4:38 PM today.
+          const since = new Date(now.getTime() - 86400000 + 60000);
+          return {
+            last24: {
+              range: `Since ${clock(since)} ${dateShort(since).toLowerCase()}`,
+              ...sleepInWindow(now.getTime() - 86400000, now.getTime()),
+            },
+            yesterday: {
+              range: `${yesterday.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} · 12:00 AM–11:59 PM`,
+              ...sleepInWindow(yesterday.getTime(), today.getTime()),
+            },
+          };
+        }
+        function sleepDayBlock(title, s) {
+          const pct = s.total ? Math.round((s.asleep / s.total) * 1000) / 10 : 0,
+            asleepPct = s.total ? `${pct.toFixed(1)}%` : "—",
+            awakePct = s.total ? `${(100 - pct).toFixed(1)}%` : "—";
+          return `<div class="sleep-day${title ? "" : " split"}">${title ? `<div class="sleep-day-head"><span>${esc(title)}</span><span class="sleep-day-range">${esc(s.range)}</span></div>` : ""}<div class="sleep-day-totals"><div><small>Total sleep</small><strong class="asleep">${esc(duration(s.asleep))}</strong></div><div><small>Total awake</small><strong>${esc(duration(s.awake))}</strong></div></div><div class="sleep-bar" role="img" aria-label="Asleep ${asleepPct}, awake ${awakePct}">${s.asleep ? `<i class="asleep" style="flex:${s.asleep}"></i>` : ""}${s.awake ? `<i class="awake" style="flex:${s.awake}"></i>` : ""}</div><div class="sleep-day-legend"><span><i class="sleep-dot asleep"></i>Asleep: ${asleepPct}</span><span><i class="sleep-dot awake"></i>Awake: ${awakePct}</span></div></div>`;
+        }
+        function renderSleepDays() {
+          const d = sleepDays();
+          // The past 24 hours share a card, and its heading, with the counts above.
+          $("last24Range").textContent = d.last24.range;
+          $("sleepLast24").innerHTML = sleepDayBlock("", d.last24);
+          $("sleepYesterday").innerHTML = sleepDayBlock("Yesterday", d.yesterday);
+        }
+
+        // The latest weigh-in is kept on the baby, so both phones see the same one.
+        function localDay(d = new Date()) {
+          return localInput(d).slice(0, 10);
+        }
+        function babyWeight(b = currentBaby()) {
+          if (!b || (b.weight_lb == null && b.weight_oz == null)) return null;
+          return {
+            lb: Number(b.weight_lb) || 0,
+            oz: Number(b.weight_oz) || 0,
+            on: b.weighed_on ? String(b.weighed_on).slice(0, 10) : "",
+          };
+        }
+        function weightText(w) {
+          return `${w.lb} lb ${Number(w.oz.toFixed(1))} oz`;
+        }
+        function weighedText(day) {
+          const [y, m, d] = day.split("-").map(Number),
+            when = new Date(y, m - 1, d),
+            today = new Date();
+          today.setHours(0, 0, 0, 0);
+          const days = Math.round((today - when) / 86400000),
+            date = when.toLocaleDateString([], {
+              month: "short",
+              day: "numeric",
+              ...(y !== today.getFullYear() ? { year: "numeric" } : {}),
+            });
+          if (days > 60) return date;
+          return `${date} · ${days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`}`;
+        }
+        function renderWeight() {
+          const w = babyWeight();
+          $("weightValue").textContent = w ? weightText(w) : "Not recorded yet";
+          $("weightWhen").textContent = w && w.on ? `Weighed ${weighedText(w.on)}` : "";
+          $("weightOpen").textContent = w ? "Update" : "Add";
+        }
+        $("weightOpen").onclick = () => {
+          if (!state.member) {
+            closeModal("historyModal");
+            return openModal("setupModal");
+          }
+          const b = currentBaby(),
+            w = babyWeight(b);
+          $("weightTitle").textContent = `${b.name || "Baby"}'s weight`;
+          $("weightNote").textContent = w
+            ? `Last weigh-in: ${weightText(w)}${w.on ? ` on ${weighedText(w.on)}` : ""}. Saving replaces it.`
+            : "Enter the weight from the most recent weigh-in.";
+          $("weightLb").value = w ? String(w.lb) : "";
+          $("weightOz").value = w ? String(w.oz) : "";
+          $("weightDate").value = localDay();
+          $("weightDate").max = localDay();
+          $("weightDate").min = b.date_of_birth || "";
+          openModal("weightModal");
+        };
+        $("saveWeight").onclick = async () => {
+          const lbRaw = $("weightLb").value.trim(),
+            ozRaw = $("weightOz").value.trim(),
+            day = $("weightDate").value,
+            lb = lbRaw === "" ? 0 : Number(lbRaw),
+            oz = ozRaw === "" ? 0 : Math.round(Number(ozRaw) * 10) / 10,
+            b = currentBaby();
+          if (lbRaw === "" && ozRaw === "")
+            return showToast("Enter the pounds and ounces.", true);
+          if (!Number.isInteger(lb) || lb < 0 || lb > 99)
+            return showToast("Pounds must be a whole number.", true);
+          if (!Number.isFinite(oz) || oz < 0 || oz >= 16)
+            return showToast("Ounces must be between 0 and 15.9.", true);
+          if (lb === 0 && oz === 0)
+            return showToast("Enter a weight above zero.", true);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(day))
+            return showToast("Choose the date weighed.", true);
+          if (day > localDay())
+            return showToast("The date weighed cannot be in the future.", true);
+          if (b.date_of_birth && day < b.date_of_birth)
+            return showToast(
+              `That date is before ${b.name || "the baby"} was born. Check the date.`,
+              true,
+            );
+          if (!navigator.onLine)
+            return showToast("You are offline. Connect to save the weight.", true);
+          const weight = { weight_lb: lb, weight_oz: oz, weighed_on: day };
+          $("saveWeight").disabled = true;
+          try {
+            const { data, error } = await db
+              .from("babies")
+              .update(weight)
+              .eq("family_id", state.familyId)
+              .eq("id", state.selectedBabyId)
+              .select("id");
+            if (error) throw error;
+            if (Array.isArray(data) && !data.length)
+              throw new Error(
+                "The weight was not saved. This login may not be allowed to change it.",
+              );
+            Object.assign(b, weight);
+            saveCache();
+            render();
+            closeModal("weightModal");
+            showToast(`Weight saved · ${weightText(babyWeight(b))}`);
+          } catch (e) {
+            const text = String(e?.message || ""),
+              missing =
+                String(e?.code || "") === "PGRST204" ||
+                /weight_lb|weight_oz|weighed_on/.test(text);
+            showToast(
+              missing
+                ? "Weight cannot be saved yet. The database needs its weight columns added first."
+                : text || "Could not save the weight.",
+              true,
+            );
+          } finally {
+            $("saveWeight").disabled = false;
+          }
+        };
         function renderHistory() {
           document
             .querySelectorAll(".history-filter")
@@ -2378,7 +2616,7 @@
           const ahead = rows.filter(isFutureEvent).length;
           $("historyFutureNote").classList.toggle("hidden", !ahead);
           $("historyFutureNote").textContent = ahead
-            ? `${futureNoteText(ahead)}, so ${ahead === 1 ? "it is" : "they are"} hidden from Home and today's totals. Tap ${ahead === 1 ? "it" : "each one"} to fix the date.`
+            ? `${futureNoteText(ahead)}, so ${ahead === 1 ? "it is" : "they are"} hidden from Home and the 24-hour totals. Tap ${ahead === 1 ? "it" : "each one"} to fix the date.`
             : "";
           $("historyList").innerHTML = rows.length
             ? rows.map(historyRow).join("")
@@ -2590,7 +2828,7 @@
           $("settingsNapEnd").value = String(b.nap_end_hour ?? 18);
           $("settingsMilk").value = localStorage.getItem(LS.milk) || "oz";
           $("connectionInfo").textContent =
-            `Version 3.5.0 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
+            `Version 3.6.0 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
           openModal("settingsModal");
         }
         $("saveSettings").onclick = async () => {
