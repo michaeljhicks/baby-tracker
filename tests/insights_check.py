@@ -13,7 +13,10 @@ from harness import check, failed, open_page, open_insights, glance, cards, tile
 # Clark: nine days with the same routine, Dec 16 to Dec 24, then today (Fri Dec 25, 4:16 PM).
 #   Every day: asleep 12:00-6:00 AM, 9:00-11:00 AM, 1:00-3:00 PM, 8:00-11:00 PM = 13h, awake 11h.
 #   Dec 22 has one more nap, 4:00-5:00 PM = 14h asleep.
-#   Feeds: breast milk at 7:00 AM, 11:30 AM, 3:30 PM; a 3 oz bottle at 6:30 PM and 11:30 PM.
+#   Feeds: breast milk at 7:00 AM, 11:30 AM, 3:30 PM (all Medium; today Small, Medium, Large);
+#          a 3 oz bottle at 6:30 PM and 11:30 PM.
+#   Breast milk is estimated by size: Small 0.5-1.5 oz, Medium 2-2.5 oz, Large 3-4 oz. So three
+#   Medium feeds are "about 6-7.5 oz", and today's three are 0.5+2+3 to 1.5+2.5+4 = "about 5.5-8 oz".
 #   Diapers: wet 7:30 AM, wet 12:00 PM, dirty 4:30 PM, wet and dirty 9:00 PM.
 #   Vitamin D, 1 mL, at 8:00 AM.
 #   Today so far: the first three sleeps, asleep again since 4:00 PM, and the entries up to now.
@@ -32,8 +35,8 @@ def clark_rows(first=date(2026, 12, 16), extra_diapers=0):
         for a, z in sleeps:
             add(f"S('ID','{utc(day, a)}','{utc(day, z)}')")
         if today: add(f"S('ID','{utc(day, '4:00 PM')}')")
-        for at in ['7:00 AM', '11:30 AM', '3:30 PM']:
-            add(f"R('ID','Feed','{utc(day, at)}',{{feed_kind:'Breast',meal_size:'Medium'}})")
+        for at, size in zip(['7:00 AM', '11:30 AM', '3:30 PM'], ['Small', 'Medium', 'Large'] if today else ['Medium'] * 3):
+            add(f"R('ID','Feed','{utc(day, at)}',{{feed_kind:'Breast',meal_size:'{size}'}})")
         for at in ([] if today else ['6:30 PM', '11:30 PM']):
             add(f"R('ID','Feed','{utc(day, at)}',{{feed_kind:'Liquid',amount:3,unit:'oz',recorded_by:'Michael'}})")
         for at, kind in [('7:30 AM', 'Wet'), ('12:00 PM', 'Wet')] + ([] if today else [('4:30 PM', 'Dirty'), ('9:00 PM', 'Both')]):
@@ -92,9 +95,9 @@ async def run(path, shots):
         # ---- 2. Sleep analytics
         await toggle(page, 'sleep')
         check('sleep: expands', [await page.get_attribute('[data-acc="sleep"]', 'aria-expanded'), await page.evaluate("getComputedStyle(document.querySelector('.acc.open .acc-wrap')).visibility")], ['true', 'visible'])
-        check('sleep: the tiles, for Dec 18 to Dec 24', await tiles(page, 'sleep'), [
-            'Sleep sessions = 29', 'Average session = 3h 10m', 'Longest session = 6h 00m', 'Shortest session = 1h 00m',
-            'Average sleep per day = 13h 09m (over 7 full days)', 'Average time awake between sleeps = 2h 41m'])
+        check('sleep: three averages, for Dec 18 to Dec 24', [await page.inner_text('#accBody-sleep .sub-head >> nth=0'), await tiles(page, 'sleep')], ['SLEEP AVERAGES\nDec 18 – Dec 24', [
+            'Average sleep time = 3h 10m (per sleep, over 29 sleeps)', 'Average time awake between sleeps = 2h 41m',
+            'Average sleep per day = 13h 09m (over 7 full days)']])
         tl = lambda: page.evaluate("[...document.querySelectorAll('#accBody-sleep .tline button')].map(s => s.getAttribute('aria-label'))")
         check('timeline: the past 24 hours, stretch by stretch', await tl(), [
             'Awake (no sleep logged) 4:16 PM – 8:00 PM · 3h 44m', 'Asleep 8:00 PM – 11:00 PM · 3h 00m',
@@ -129,14 +132,19 @@ async def run(path, shots):
         await toggle(page, 'feed')
         check('sections: two open at once', await page.evaluate("[...document.querySelectorAll('.acc.open')].map(a => a.dataset.section)"), ['sleep', 'feed'])
         check('feeding: the tiles, for the past 24 hours', await tiles(page, 'feed'), [
-            'Feeds = 5', 'Breast milk feeds = 3', 'Bottles = 2', 'Bottle volume = 6 oz', 'Average time between feeds = 5h 15m',
-            'Last feed = 46m ago (Breast milk, medium · 3:30 PM)'])
+            'Feeds = 5 (about 11.5–14 oz of milk)', 'Breast milk feeds = 3 (about 5.5–8 oz)', 'Bottles = 2', 'Bottle volume = 6 oz', 'Average time between feeds = 5h 15m',
+            'Last feed = 46m ago (Breast milk, large · 3:30 PM)'])
         check('feeding: feeds by day', (await bars('feedDays'))[-3:], [
-            'Tue, Dec 22 · 5 feeds · 3 breast milk, 2 bottles (6 oz)', 'Wed, Dec 23 · 5 feeds · 3 breast milk, 2 bottles (6 oz)', 'Thu, Dec 24 · 5 feeds · 3 breast milk, 2 bottles (6 oz)'])
+            'Tue, Dec 22 · 5 feeds · 3 breast milk (about 6–7.5 oz), 2 bottles (6 oz)', 'Wed, Dec 23 · 5 feeds · 3 breast milk (about 6–7.5 oz), 2 bottles (6 oz)',
+            'Thu, Dec 24 · 5 feeds · 3 breast milk (about 6–7.5 oz), 2 bottles (6 oz)'])
         check('feeding: only the kinds that were logged are in the key', flat(await page.inner_text('#accBody-feed .legend')), 'Breast milk | Bottle')
-        check('feeding: bottle volume by day', (await bars('bottleDays'))[-1], 'Thu, Dec 24 · 6 oz in 2 bottles')
-        check('feeding: breast milk volume is not guessed', await page.inner_text('#accBody-feed > .fine'),
-              'Breast milk feeds have no volume recorded, so none is estimated or added to the bottle totals.')
+        check('feeding: says the breast milk amounts are estimates, and from what', await page.inner_text('#accBody-feed > .fine'),
+              'Breast milk is not measured. Its amounts are estimates from the size logged: Small 0.5–1.5 oz, Medium 2–2.5 oz, Large 3–4 oz. Bottle volume counts bottles only.')
+        check('feeding: bottle volume is still bottles only', (await bars('bottleDays'))[-1], 'Thu, Dec 24 · 6 oz in 2 bottles')
+        await page.evaluate("localStorage.setItem('bt3.milkUnit', 'mL')"); await page.clock.fast_forward('00:11'); await page.wait_for_timeout(150)
+        check('feeding: the estimates follow the unit chosen in Settings', (await tiles(page, 'feed'))[:2] + [(await tiles(page, 'feed'))[3]],
+              ['Feeds = 5 (about 340–414 mL of milk)', 'Breast milk feeds = 3 (about 163–237 mL)', 'Bottle volume = 177 mL'])
+        await page.evaluate("localStorage.setItem('bt3.milkUnit', 'oz')")
         await page.clock.fast_forward('00:25'); await page.wait_for_timeout(150)   # the page refreshes every 10 seconds
         check('sections: still open after the clock ticks, and the tap is remembered',
               [await page.evaluate("[...document.querySelectorAll('.acc.open')].map(a => a.dataset.section)"), await page.inner_text('#accBody-sleep .chart-tip >> nth=1'), await page.get_attribute('[data-acc="feed"]', 'aria-expanded')],
@@ -147,10 +155,11 @@ async def run(path, shots):
         # ---- 4. diapers and medication
         await page.click('#insMetrics [data-open-acc="diaper"]'); await page.wait_for_timeout(500)
         check('diapers: a summary card opens its section', await page.evaluate("[...document.querySelectorAll('.acc.open')].map(a => a.dataset.section)"), ['diaper'])
-        check('diapers: the tiles (a wet and dirty one is a single change)', await tiles(page, 'diaper'), [
-            'Diaper changes = 4', 'Wet only = 2', 'Dirty only = 1', 'Wet and dirty = 1', 'Last change = 4h 16m ago (Wet · 12:00 PM)'])
-        check('diapers: changes by day', (await bars('diaperDays'))[-1], 'Thu, Dec 24 · 4 changes · 2 wet, 1 dirty, 1 both')
-        check('diapers: the key names all three kinds', flat(await page.inner_text('#accBody-diaper .legend')), 'Wet only | Dirty only | Wet and dirty')
+        check('diapers: the tiles, in the family\'s words (a poopy pee pee is a single change)', await tiles(page, 'diaper'), [
+            'Diaper changes = 4', 'Pee pee = 2', 'Poo poo = 1', 'Poopy pee pee = 1', 'Last change = 4h 16m ago (Pee pee · 12:00 PM)'])
+        check('diapers: changes by day', (await bars('diaperDays'))[-1], 'Thu, Dec 24 · 4 changes · 2 pee pee, 1 poo poo, 1 poopy pee pee')
+        check('diapers: the key names all three kinds', [flat(await page.inner_text('#accBody-diaper .legend')), await page.inner_text('#accBody-diaper > .fine')],
+              ['Pee pee | Poo poo | Poopy pee pee', 'A poopy pee pee is one change, counted once.'])
         await toggle(page, 'diaper'); await toggle(page, 'med')
         check('medication: the tiles', await tiles(page, 'med'), ['Doses given = 1', 'Medicines = 1', 'Most recent dose = 8h 16m ago (Vitamin D · 1 mL · 8:00 AM)'])
         recs = lambda i: page.evaluate("i => [...document.querySelectorAll('#accBody-med .recs')[i].children].map(r => r.innerText.replace(/\\s*\\n\\s*/g, ' | '))", i)
@@ -162,7 +171,7 @@ async def run(path, shots):
 
         # ---- 5. 14 and 30 days: days before the first entry are not tracked, and not averaged
         await toggle(page, 'sleep'); await page.click('#insRange [data-range="14"]'); await page.wait_for_timeout(150)
-        check('14 days: label, bars and average', [await t('insRangeLabel'), len(await bars('sleepDays')), (await bars('sleepDays'))[1], (await bars('sleepDays'))[5], (await tiles(page, 'sleep'))[4], await summary(page, 'sleep')],
+        check('14 days: label, bars and average', [await t('insRangeLabel'), len(await bars('sleepDays')), (await bars('sleepDays'))[1], (await bars('sleepDays'))[5], (await tiles(page, 'sleep'))[2], await summary(page, 'sleep')],
               ['Dec 11 – Dec 24 · 14 full days', 14, 'Sat, Dec 12 · not tracked yet', 'Wed, Dec 16 · 13h 00m asleep · 11h 00m awake', 'Average sleep per day = 13h 07m (over 9 full days)', 'Avg 13h 07m asleep a day'])
         check('14 days: an untracked day draws no bar', await page.evaluate("[...document.querySelectorAll('[data-chart=\"sleepDays\"]')].slice(0, 6).map(c => c.children.length)"), [0, 0, 0, 0, 0, 2])
         await page.click('#insRange [data-range="30"]'); await page.wait_for_timeout(150)
@@ -248,11 +257,11 @@ async def run(path, shots):
         await open_insights(page, 600); await page.click('#insRange [data-range="30"]'); await toggle(page, 'sleep'); await toggle(page, 'diaper')
         check('long history: read from the database a page at a time', await page.evaluate("window.__queries.filter(q => q.t === 'events' && q.rng).map(q => q.rng[0])"), [0, 1000])
         days = await bars('sleepDays')
-        check('long history: 30 full days, each with its whole sleep', [len(days), days[0], days[27], sum('13h 00m asleep · 11h 00m awake' in d for d in days), (await tiles(page, 'sleep'))[4]],
+        check('long history: 30 full days, each with its whole sleep', [len(days), days[0], days[27], sum('13h 00m asleep · 11h 00m awake' in d for d in days), (await tiles(page, 'sleep'))[2]],
               [30, 'Wed, Nov 25 · 13h 00m asleep · 11h 00m awake', 'Tue, Dec 22 · 14h 00m asleep · 10h 00m awake', 29, 'Average sleep per day = 13h 02m (over 30 full days)'])
         check('long history: nothing is marked "not tracked"', [await page.locator('#accBody-sleep .c-na').count(), (await glance(page))[0][3]], [0, 'Asleep: 55.3% | Awake: 44.7%'])
         check('long history: a busy day is counted in full', [(await cards(page))[1], (await bars('diaperDays'))[0], (await bars('diaperDays'))[-1]],
-              ['24 | Diaper changes | Past 24 hours', 'Wed, Nov 25 · 24 changes · 22 wet, 1 dirty, 1 both', 'Thu, Dec 24 · 24 changes · 22 wet, 1 dirty, 1 both'])
+              ['24 | Diaper changes | Past 24 hours', 'Wed, Nov 25 · 24 changes · 22 pee pee, 1 poo poo, 1 poopy pee pee', 'Thu, Dec 24 · 24 changes · 22 pee pee, 1 poo poo, 1 poopy pee pee'])
         await page.click('#insightsBack'); await page.click('#historyLink'); await page.wait_for_timeout(150)
         check('long history: All history says the list is the recent part, and how to see more', [await page.locator('#historyList .history-row').count(), await page.inner_text('#historyNote')],
               [250, 'Showing the most recent 250 entries. Choose dates to see older ones.'])

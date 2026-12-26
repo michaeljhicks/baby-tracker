@@ -1471,12 +1471,31 @@
         function last24OfType(type) {
           return pointsIn(state.events, type, last24Window());
         }
+        // Breast milk is logged by size, not measured. These are the family's own
+        // estimates for each size, in ounces. They are always shown as a range
+        // ("about 6–7.5 oz"), never as one number, and never added to bottle volume.
+        const BREAST_OZ = { Small: [0.5, 1.5], Medium: [2, 2.5], Large: [3, 4] };
         function feedCounts(feeds) {
-          const c = { total: feeds.length, breast: 0, bottle: 0, meal: 0, oz: 0 };
+          const c = {
+            total: feeds.length,
+            breast: 0,
+            bottle: 0,
+            meal: 0,
+            oz: 0, // measured: bottles only
+            breastLow: 0,
+            breastHigh: 0,
+            breastUnsized: 0, // breast milk feeds saved without a size: not estimated
+          };
           for (const e of feeds) {
             const kind = e.feedKind || "Liquid";
-            if (kind === "Breast") c.breast++;
-            else if (kind === "Solid") c.meal++;
+            if (kind === "Breast") {
+              c.breast++;
+              const range = BREAST_OZ[e.mealSize];
+              if (range) {
+                c.breastLow += range[0];
+                c.breastHigh += range[1];
+              } else c.breastUnsized++;
+            } else if (kind === "Solid") c.meal++;
             else {
               c.bottle++;
               c.oz += Number(e.amount) || 0;
@@ -1484,6 +1503,9 @@
           }
           return c;
         }
+        // The family's names for the three kinds of diaper, as shown in Insights.
+        // (The database still stores Wet, Dirty and Both.)
+        const DIAPER_NAME = { Wet: "Pee pee", Dirty: "Poo poo", Both: "Poopy pee pee" };
         // A wet and dirty diaper is one change, counted once under "both".
         function diaperCounts(diapers) {
           const c = { total: diapers.length, wet: 0, dirty: 0, both: 0 };
@@ -1493,6 +1515,12 @@
             else if (e.details === "Wet") c.wet++;
           }
           return c;
+        }
+        // "about 6–7.5 oz" (or mL, if that is the unit chosen in Settings).
+        function milkRange(low, high) {
+          const mL = (localStorage.getItem(LS.milk) || "oz") === "mL",
+            show = (oz) => (mL ? Math.round(oz * 29.5735) : Number(oz.toFixed(2)));
+          return `about ${show(low) === show(high) ? show(low) : `${show(low)}–${show(high)}`} ${mL ? "mL" : "oz"}`;
         }
         function pct(part, total) {
           return total ? Math.round((part / total) * 1000) / 10 : 0;
@@ -3104,7 +3132,7 @@
 
         const SECTION_BODY = {
           sleep(ctx) {
-            let html = subHead("Sleep sessions", ctx.rangeText);
+            let html = subHead("Sleep averages", ctx.rangeText);
             if (!ctx.ready) html += waitingNote();
             else {
               const first = ctx.days[0].from,
@@ -3122,12 +3150,9 @@
                 avgDay = full.length ? Math.round(mean(full.map((d) => d.sleep.asleep))) : null;
               html +=
                 statsGrid(
-                stat("Sleep sessions", String(done.length)),
-                stat("Average session", lengths.length ? duration(Math.round(mean(lengths))) : "—"),
-                stat("Longest session", lengths.length ? duration(Math.max(...lengths)) : "—"),
-                stat("Shortest session", lengths.length ? duration(Math.min(...lengths)) : "—"),
-                stat("Average sleep per day", dur(avgDay), full.length ? `over ${plural(full.length, "full day")}` : "no full days yet"),
+                stat("Average sleep time", lengths.length ? duration(Math.round(mean(lengths))) : "—", lengths.length ? `per sleep, over ${plural(lengths.length, "sleep")}` : ""),
                 stat("Average time awake between sleeps", gaps.length ? duration(Math.round(mean(gaps))) : "—"),
+                stat("Average sleep per day", dur(avgDay), full.length ? `over ${plural(full.length, "full day")}` : "no full days yet"),
               );
             }
             html += sleepTimeline(ctx);
@@ -3284,8 +3309,12 @@
             let html =
               subHead("Past 24 hours", `since ${stamp(ctx.w24.from)}`) +
               statsGrid(
-              stat("Feeds", String(c.total)),
-              stat("Breast milk feeds", String(c.breast)),
+              stat(
+                "Feeds",
+                String(c.total),
+                c.breastHigh ? `${milkRange(c.oz + c.breastLow, c.oz + c.breastHigh)} of milk` : "",
+              ),
+              stat("Breast milk feeds", String(c.breast), c.breastHigh ? milkRange(c.breastLow, c.breastHigh) : ""),
               stat("Bottles", String(c.bottle)),
               (c.meal ? stat("Meals", String(c.meal)) : ""),
               stat("Bottle volume", c.bottle ? displayMilk(c.oz) : "None recorded"),
@@ -3310,7 +3339,7 @@
                 key: d.key,
                 label: d.label,
                 tip: d.tracked
-                  ? `${d.name} · ${plural(d.feeds.total, "feed")}${d.feeds.total ? ` · ${[d.feeds.breast && `${d.feeds.breast} breast milk`, d.feeds.bottle && `${plural(d.feeds.bottle, "bottle")} (${displayMilk(d.feeds.oz)})`, d.feeds.meal && plural(d.feeds.meal, "meal")].filter(Boolean).join(", ")}` : ""}`
+                  ? `${d.name} · ${plural(d.feeds.total, "feed")}${d.feeds.total ? ` · ${[d.feeds.breast && `${d.feeds.breast} breast milk${d.feeds.breastHigh ? ` (${milkRange(d.feeds.breastLow, d.feeds.breastHigh)})` : ""}`, d.feeds.bottle && `${plural(d.feeds.bottle, "bottle")} (${displayMilk(d.feeds.oz)})`, d.feeds.meal && plural(d.feeds.meal, "meal")].filter(Boolean).join(", ")}` : ""}`
                   : `${d.name} · not tracked yet`,
                 parts: [
                   ["c-breast", d.feeds.breast],
@@ -3351,8 +3380,10 @@
                 vs.ticks.map((t) => ({ v: t, label: String(t) })),
               );
             }
-            if (any("breast"))
-              html += `<p class="fine">Breast milk feeds have no volume recorded, so none is estimated or added to the bottle totals.</p>`;
+            if (any("breast") || c.breast)
+              html += `<p class="fine">Breast milk is not measured. Its amounts are estimates from the size logged: ${Object.entries(BREAST_OZ)
+                .map(([size, [low, high]]) => `${size} ${milkRange(low, high).replace("about ", "")}`)
+                .join(", ")}. Bottle volume counts bottles only.${days.some((d) => d.feeds.breastUnsized) || c.breastUnsized ? " A breast milk feed saved without a size is not estimated." : ""}</p>`;
             return html;
           },
 
@@ -3363,13 +3394,13 @@
               subHead("Past 24 hours", `since ${stamp(ctx.w24.from)}`) +
               statsGrid(
               stat("Diaper changes", String(c.total)),
-              stat("Wet only", String(c.wet)),
-              stat("Dirty only", String(c.dirty)),
-              stat("Wet and dirty", String(c.both)),
+              stat(DIAPER_NAME.Wet, String(c.wet)),
+              stat(DIAPER_NAME.Dirty, String(c.dirty)),
+              stat(DIAPER_NAME.Both, String(c.both)),
               stat(
                 "Last change",
                 last ? ago(last.startTime) : "None yet",
-                last ? `${last.details === "Both" ? "Wet and dirty" : last.details || "Diaper"} · ${eventTime(last.startTime)}` : "",
+                last ? `${DIAPER_NAME[last.details] || last.details || "Diaper"} · ${eventTime(last.startTime)}` : "",
               ),
               );
             html += subHead("Changes by day", ctx.rangeText);
@@ -3388,7 +3419,7 @@
                   key: d.key,
                   label: d.label,
                   tip: d.tracked
-                    ? `${d.name} · ${plural(d.diapers.total, "change")}${d.diapers.total ? ` · ${d.diapers.wet} wet, ${d.diapers.dirty} dirty, ${d.diapers.both} both` : ""}`
+                    ? `${d.name} · ${plural(d.diapers.total, "change")}${d.diapers.total ? ` · ${d.diapers.wet} ${DIAPER_NAME.Wet.toLowerCase()}, ${d.diapers.dirty} ${DIAPER_NAME.Dirty.toLowerCase()}, ${d.diapers.both} ${DIAPER_NAME.Both.toLowerCase()}` : ""}`
                     : `${d.name} · not tracked yet`,
                   parts: [
                     ["c-wet", d.diapers.wet],
@@ -3400,13 +3431,13 @@
                 scale.ticks.map((t) => ({ v: t, label: String(t) })),
                 {
                   legend: [
-                    ["c-wet", "Wet only"],
-                    ["c-dirty", "Dirty only"],
-                    ["c-both", "Wet and dirty"],
+                    ["c-wet", DIAPER_NAME.Wet],
+                    ["c-dirty", DIAPER_NAME.Dirty],
+                    ["c-both", DIAPER_NAME.Both],
                   ],
                 },
               ) +
-              `<p class="fine">A wet and dirty diaper is one change, counted once.</p>`
+              `<p class="fine">A ${DIAPER_NAME.Both.toLowerCase()} is one change, counted once.</p>`
             );
           },
 
@@ -4157,7 +4188,7 @@
           $("settingsNapEnd").value = String(b.nap_end_hour ?? 18);
           $("settingsMilk").value = localStorage.getItem(LS.milk) || "oz";
           $("connectionInfo").textContent =
-            `Version 3.7.0 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
+            `Version 3.7.1 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
           openModal("settingsModal");
         }
         $("saveSettings").onclick = async () => {
