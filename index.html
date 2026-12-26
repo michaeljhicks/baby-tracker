@@ -1886,8 +1886,11 @@
                 )
                 .join("")
             : '<button class="baby-tab selected" data-id="baby1">Malcolm</button><button class="baby-tab" data-id="baby2">Baby 2</button>';
+          // Home's own tabs only. Insights has tabs of the same look that handle their
+          // own taps; binding those here too made every tap there also ask for a baby
+          // with no id.
           document
-            .querySelectorAll(".baby-tab")
+            .querySelectorAll("#babyTabs .baby-tab")
             .forEach((b) => (b.onclick = () => selectBaby(b.dataset.id)));
           const baby = currentBaby(),
             a = analytics();
@@ -2052,14 +2055,18 @@
         }
         async function loadEvents() {
           if (!state.familyId) return;
+          const babyId = state.selectedBabyId;
           const { data, error } = await db
             .from("events")
             .select("*")
             .eq("family_id", state.familyId)
-            .eq("baby_id", state.selectedBabyId)
+            .eq("baby_id", babyId)
             .order("start_time", { ascending: false })
-            .limit(250);
+            .limit(EVENT_LIMIT);
           if (error) throw error;
+          // The other baby was picked while this was loading: these entries are not
+          // the ones on screen any more, so leave what is there alone.
+          if (babyId !== state.selectedBabyId) return;
           state.events = (data || []).map(normalizeEvent);
           state.lastSync = new Date().toISOString();
           saveCache();
@@ -2076,7 +2083,7 @@
           }
         }
         async function selectBaby(id) {
-          if (id === state.selectedBabyId) return;
+          if (!id || id === state.selectedBabyId) return;
           state.selectedBabyId = id;
           localStorage.setItem(LS.selectedBaby, id);
           state.events = [];
@@ -4199,7 +4206,7 @@
           $("settingsNapEnd").value = String(b.nap_end_hour ?? 18);
           $("settingsMilk").value = localStorage.getItem(LS.milk) || "oz";
           $("connectionInfo").textContent =
-            `Version 3.7.5 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
+            `Version 3.7.6 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
           openModal("settingsModal");
         }
         $("saveSettings").onclick = async () => {

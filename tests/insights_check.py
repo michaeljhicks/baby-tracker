@@ -196,8 +196,29 @@ async def run(path, shots):
         await page.click('#insightsBabies [data-baby="baby1"]'); await page.wait_for_timeout(1800)
         check('switch: back to Clark', [await t('insightsTitle'), await cards(page)], ["Clark's Insights", ['5 | Feeds | Past 24 hours', '4 | Diaper changes | Past 24 hours', '1 | Medication doses | Past 24 hours']])
         await page.evaluate('window.__delay = 0')
+        # the fault reported on Dec 26: after switching babies in Insights, everything read zero.
+        # A tap on a baby there also asked the database for a baby called "undefined", and when
+        # that empty answer arrived last it wiped the entries that had just loaded.
+        await page.clock.fast_forward('00:11'); await page.wait_for_timeout(150)   # one refresh, as on a real phone
+        await page.click('#insightsBabies [data-baby="baby2"]'); await page.wait_for_timeout(900)
+        check('switch (Dec 26 fault): Malcolm\'s numbers stay on screen', [await t('insightsTitle'), (await glance(page))[0][1], await cards(page)],
+              ["Malcolm's Insights", 'Time asleep 11h 00m', ['1 | Feeds | Past 24 hours', '1 | Diaper changes | Past 24 hours', '0 | Medication doses | Past 24 hours']])
+        await page.click('#insightsBabies [data-baby="baby1"]'); await page.wait_for_timeout(900)
+        check('switch (Dec 26 fault): and Clark\'s, switching back', [await t('insightsTitle'), (await glance(page))[0][1], await cards(page)],
+              ["Clark's Insights", 'Time asleep 13h 16m', ['5 | Feeds | Past 24 hours', '4 | Diaper changes | Past 24 hours', '1 | Medication doses | Past 24 hours']])
+        check('switch (Dec 26 fault): the database is only ever asked about a real baby', sorted(set(q['baby'] for q in await page.evaluate("window.__queries.filter(q => q.baby !== null)"))), ['baby1', 'baby2'])
+        # two quick taps on a slow connection: the answer for the baby left behind must not land on top
+        await page.evaluate('window.__delayBy = {baby2: 700}')
+        await page.click('#insightsBabies [data-baby="baby2"]'); await page.wait_for_timeout(60); await page.click('#insightsBabies [data-baby="baby1"]'); await page.wait_for_timeout(1800)
+        check('switch: a late answer for the other baby is ignored', [await t('insightsTitle'), await cards(page), await page.inner_text('#babyTabs .selected')],
+              ["Clark's Insights", ['5 | Feeds | Past 24 hours', '4 | Diaper changes | Past 24 hours', '1 | Medication doses | Past 24 hours'], 'Clark'])
+        await page.evaluate('window.__delayBy = {}')
         await page.click('#insightsBack'); await page.wait_for_timeout(100)
         check('insights: Back returns to Home', await page.locator('#insightsPage.open').count(), 0)
+        check('switch: Home shows the same baby\'s entries', [await page.inner_text('#babyTabs .selected'), await page.locator('#timeline .tl-row').count() > 5], ['Clark', True])
+        await page.click('#babyTabs .baby-tab:has-text("Malcolm")'); await page.wait_for_timeout(400)
+        check('switch: the tabs on Home still work', [await page.inner_text('#babyTabs .selected'), [flat(r).split(' | ')[1] for r in await page.locator('#timeline .tl-row').all_inner_texts()]],
+              ['Malcolm', ['💦 Pee pee · Alison', 'Medium meal · Oats · Alison', 'Slept 11h 00m · until Today 7:00 AM']])
         check('page 1: no script errors', page.errs, [])
         await page.context.close()
 
