@@ -156,9 +156,9 @@ async def run(path, shots):
         await page.click('#insMetrics [data-open-acc="diaper"]'); await page.wait_for_timeout(500)
         check('diapers: a summary card opens its section', await page.evaluate("[...document.querySelectorAll('.acc.open')].map(a => a.dataset.section)"), ['diaper'])
         check('diapers: the tiles, in the family\'s words (a poopy pee pee is a single change)', await tiles(page, 'diaper'), [
-            'Diaper changes = 4', 'Pee pee = 2', 'Poo poo = 1', 'Poopy pee pee = 1', 'Last change = 4h 16m ago (Pee pee · 12:00 PM)'])
+            'Diaper changes = 4', '💦 Pee pee = 2', '💩 Poo poo = 1', '💩💦 Poopy pee pee = 1', 'Last change = 4h 16m ago (💦 Pee pee · 12:00 PM)'])
         check('diapers: changes by day', (await bars('diaperDays'))[-1], 'Thu, Dec 24 · 4 changes · 2 pee pee, 1 poo poo, 1 poopy pee pee')
-        check('diapers: the key names all three kinds', [flat(await page.inner_text('#accBody-diaper .legend')), await page.inner_text('#accBody-diaper > .fine')],
+        check('diapers: the key names all three kinds, in plain words', [flat(await page.inner_text('#accBody-diaper .legend')), await page.inner_text('#accBody-diaper > .fine')],
               ['Pee pee | Poo poo | Poopy pee pee', 'A poopy pee pee is one change, counted once.'])
         await toggle(page, 'diaper'); await toggle(page, 'med')
         check('medication: the tiles', await tiles(page, 'med'), ['Doses given = 1', 'Medicines = 1', 'Most recent dose = 8h 16m ago (Vitamin D · 1 mL · 8:00 AM)'])
@@ -239,8 +239,15 @@ async def run(path, shots):
         check('page 3: no script errors', page.errs, [])
         await page.context.close()
 
-        # ---- 8b. diaper kinds are called Pee, Poop and Both when logging and in All history, and
-        #          Pee pee, Poo poo, Poopy pee pee on Home and in Insights; the database still gets Wet, Dirty, Both
+        # ---- 8b. diaper kinds are Pee, Poop and Both on the logging buttons and the edit sheet, and
+        #          Pee pee, Poo poo, Poopy pee pee everywhere else; the database still gets Wet, Dirty, Both.
+        #          The emojis show in three places only: a diaper row on Home, a diaper row in
+        #          All history, and the Past 24 hours cards in the Diapers section of Insights.
+        emoji_outside = """(() => { const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          for (let n; (n = w.nextNode()); ) if (/💦|💩/u.test(n.nodeValue) && !n.parentElement.closest('script, #timeline .tl-row, #historyList .history-row, #accBody-diaper .stat'))
+            out.push(n.nodeValue.trim().slice(0, 40));
+          const attrs = [...document.querySelectorAll('[aria-label], [title], option')].map(e => (e.getAttribute('aria-label') || '') + (e.getAttribute('title') || '') + (e.tagName === 'OPTION' ? e.textContent : '')).filter(x => /💦|💩/u.test(x));
+          return out.concat(attrs.map(a => 'attr: ' + a.slice(0, 40))); })()"""
         page = await open_page(b, path, ROWS, NOW, BABIES)
         t = lambda i: page.inner_text('#' + i)
         await page.click('#diaperQuick'); await page.wait_for_timeout(100)
@@ -251,18 +258,38 @@ async def run(path, shots):
         home = [flat(r) for r in await page.locator('#timeline .tl-row').all_inner_texts()]
         diapers = [r.split(' | ')[1] for r in home if 'pee' in r or 'Poo' in r]
         check('diaper names: Home timeline uses the long names', [home[0].split(' | ')[1], diapers[1:4], [r for r in home if 'diaper' in r.lower() or 'Wet' in r or 'Dirty' in r]],
-              ['Poo poo · Tester', ['Pee pee · Alison', 'Pee pee · Alison', 'Poopy pee pee · Alison'], []])
+              ['💩 Poo poo · Tester', ['💦 Pee pee · Alison', '💦 Pee pee · Alison', '💩💦 Poopy pee pee · Alison'], []])
+        if shots: await page.screenshot(path=f'{shots}/home-diapers.png')
+        await page.click('#diaperQuick'); await page.wait_for_timeout(150)
+        check('diaper emojis: the buttons keep their size and stay on one line', await page.evaluate("[...document.querySelectorAll('#diaperTypes button')].map(b => [Math.round(b.getBoundingClientRect().height), b.scrollWidth <= b.clientWidth, getComputedStyle(b).fontSize])"),
+              [[48, True, '16px']] * 3)
+        if shots: await page.screenshot(path=f'{shots}/diaper-sheet.png')
+        await page.click('#diaperModal [data-close]')
         await page.click('#historyLink'); await page.wait_for_timeout(150); await page.click('#historyFilters [data-history-filter="Diaper"]'); await page.wait_for_timeout(100)
+        if shots: await page.screenshot(path=f'{shots}/history-diapers.png')
         check('diaper names: All history', [' | '.join(flat(r).split(' | ')[:2]) for r in (await page.locator('#historyList .history-row').all_inner_texts())[:5]],
-              ['Diaper | Poop · Tester', 'Diaper | Pee · Alison', 'Diaper | Pee · Alison', 'Diaper | Both · Alison', 'Diaper | Poop · Alison'])
+              ['Diaper | 💩 Poo poo · Tester', 'Diaper | 💦 Pee pee · Alison', 'Diaper | 💦 Pee pee · Alison', 'Diaper | 💩💦 Poopy pee pee · Alison', 'Diaper | 💩 Poo poo · Alison'])
+        check('diaper emojis: a history row keeps its icon, who logged it, and its time', flat(await page.inner_text('#historyList .history-row >> nth=1')) + ' | icon ' + str(await page.locator('#historyList .history-row >> nth=1 >> .ico').count()),
+              'Diaper | 💦 Pee pee · Alison | Today | 12:00 PM | icon 1')
+        await page.click('#historyFilters [data-history-filter="All"]'); await page.wait_for_timeout(100)
+        check('diaper emojis: the same in the unfiltered list, and only on diaper rows', sorted(set(flat(r).split(' | ')[0] for r in await page.locator('#historyList .history-row').all_inner_texts() if '💦' in r or '💩' in r)), ['Diaper'])
+        await page.click('#historyFilters [data-history-filter="Diaper"]'); await page.wait_for_timeout(100)
         await page.click('#historyList .history-row >> nth=0'); await page.wait_for_timeout(150)
         check('diaper names: the edit sheet opens on the right one', [await page.locator('#eventDiaper option').all_inner_texts(), await page.input_value('#eventDiaper'), await page.inner_text('#eventDiaper option:checked')],
               [['Pee', 'Poop', 'Both'], 'Dirty', 'Poop'])
+        check('diaper emojis: none in the edit sheet or the logging sheet', await page.evaluate("[...document.querySelectorAll('#eventEditModal, #diaperModal')].map(m => /💦|💩/u.test(m.textContent))"), [False, False])
         await page.select_option('#eventDiaper', label='Both'); await page.click('#saveEventEdit'); await page.wait_for_timeout(300)
         w = await page.evaluate('window.__writes[window.__writes.length - 1]')
-        check('diaper names: a correction saves the same value as before', [w['op'], w['p']['details'], flat(await page.inner_text('#timeline .tl-row >> nth=0')).split(' | ')[1]], ['update', 'Both', 'Poopy pee pee · Tester'])
+        check('diaper names: a correction saves the same value as before', [w['op'], w['p']['details'], flat(await page.inner_text('#timeline .tl-row >> nth=0')).split(' | ')[1]], ['update', 'Both', '💩💦 Poopy pee pee · Tester'])
         await page.wait_for_timeout(2700); await open_insights(page); await toggle(page, 'diaper')
-        check('diaper names: Insights uses the long names', (await tiles(page, 'diaper'))[1:], ['Pee pee = 2', 'Poo poo = 1', 'Poopy pee pee = 2', 'Last change = just now (Poopy pee pee · 4:16 PM)'])
+        check('diaper emojis: the four Past 24 hours cards in Insights', (await tiles(page, 'diaper'))[1:], ['💦 Pee pee = 2', '💩 Poo poo = 1', '💩💦 Poopy pee pee = 2', 'Last change = just now (💩💦 Poopy pee pee · 4:16 PM)'])
+        await page.click('[data-chart="diaperDays"] >> nth=6'); await page.wait_for_timeout(100)
+        check('diaper emojis: none in the chart, its key, the day it shows, or the note', [await page.inner_text('#accBody-diaper .chart-tip'), flat(await page.inner_text('#accBody-diaper .legend')), await page.inner_text('#accBody-diaper > .fine'), await page.inner_text('#accSum-diaper'), (await cards(page))[1]],
+              ['Thu, Dec 24 · 4 changes · 2 pee pee, 1 poo poo, 1 poopy pee pee', 'Pee pee | Poo poo | Poopy pee pee', 'A poopy pee pee is one change, counted once.', '5 changes in the past 24 hours', '5 | Diaper changes | Past 24 hours'])
+        for key in ['sleep', 'weight', 'feed', 'med']: await toggle(page, key)
+        await page.click('#insightsBack'); await page.click('#historyLink'); await page.wait_for_timeout(150)   # Home, History and every Insights section are now filled in
+        check('diaper emojis: nowhere on the page outside those three places', await page.evaluate(emoji_outside), [])
+        check('diaper emojis: and they are in all three', await page.evaluate("['#timeline .tl-row', '#historyList .history-row', '#accBody-diaper .stat'].map(s => [...document.querySelectorAll(s)].filter(e => /💦|💩/u.test(e.textContent)).length > 0)"), [True, True, True])
         check('page 3b: no script errors', page.errs, [])
         await page.context.close()
 

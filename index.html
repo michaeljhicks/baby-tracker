@@ -1302,7 +1302,7 @@
               : `Bottle, ${displayMilk(e.amount)}${who}`;
           }
           if (e.type === "Diaper")
-            return `${DIAPER_NAME[e.details] || (e.details ? `${e.details} diaper` : "Diaper")}${who}`;
+            return `${diaperWithEmoji(e.details) || (e.details ? `${e.details} diaper` : "Diaper")}${who}`;
           return `${e.medicine || "Medicine"}, ${e.amount} ${e.unit}${who}`;
         }
         let timelineHtml = null;
@@ -1505,11 +1505,18 @@
         }
         // The family's names for the three kinds of diaper. The database still stores
         // Wet, Dirty and Both; only the words on screen differ.
-        // Short name: the logging buttons, All history and the edit sheet.
+        // Short name: the logging buttons and the edit sheet.
         const DIAPER_LABEL = { Wet: "Pee", Dirty: "Poop", Both: "Both" };
         const diaperLabel = (kind) => DIAPER_LABEL[kind] || kind || "Diaper";
-        // Long name: the Home timeline and the Diapers section of Insights.
+        // Long name: Home, All history and Insights.
         const DIAPER_NAME = { Wet: "Pee pee", Dirty: "Poo poo", Both: "Poopy pee pee" };
+        // Emoji and long name together. Used in exactly three places and nowhere else:
+        // a diaper row on the Home timeline, a diaper row in All history, and the
+        // Past 24 hours cards in the Diapers section of Insights. The shared names
+        // above stay plain, so buttons, forms, chart keys and notes show no emoji.
+        const DIAPER_EMOJI = { Wet: "💦", Dirty: "💩", Both: "💩💦" };
+        const diaperWithEmoji = (kind) =>
+          DIAPER_NAME[kind] ? `${DIAPER_EMOJI[kind]} ${DIAPER_NAME[kind]}` : "";
         // A wet and dirty diaper is one change, counted once under "both".
         function diaperCounts(diapers) {
           const c = { total: diapers.length, wet: 0, dirty: 0, both: 0 };
@@ -3398,13 +3405,13 @@
               subHead("Past 24 hours", `since ${stamp(ctx.w24.from)}`) +
               statsGrid(
               stat("Diaper changes", String(c.total)),
-              stat(DIAPER_NAME.Wet, String(c.wet)),
-              stat(DIAPER_NAME.Dirty, String(c.dirty)),
-              stat(DIAPER_NAME.Both, String(c.both)),
+              stat(diaperWithEmoji("Wet"), String(c.wet)),
+              stat(diaperWithEmoji("Dirty"), String(c.dirty)),
+              stat(diaperWithEmoji("Both"), String(c.both)),
               stat(
                 "Last change",
                 last ? ago(last.startTime) : "None yet",
-                last ? `${DIAPER_NAME[last.details] || last.details || "Diaper"} · ${eventTime(last.startTime)}` : "",
+                last ? `${diaperWithEmoji(last.details) || last.details || "Diaper"} · ${eventTime(last.startTime)}` : "",
               ),
               );
             html += subHead("Changes by day", ctx.rangeText);
@@ -4009,7 +4016,7 @@
                 : e.type === "Feed"
                   ? `${e.feedKind === "Breast" ? e.mealSize || "Feed" : feedLabel(e)} · ${e.recordedBy}`
                   : e.type === "Diaper"
-                    ? `${diaperLabel(e.details)} · ${e.recordedBy}`
+                    ? `${diaperWithEmoji(e.details) || e.details || "Diaper"} · ${e.recordedBy}`
                     : `${e.medicine} · ${e.amount} ${e.unit}`;
           return `<button class="history-row" data-id="${e.id}">${ico(e.type)}<span><span class="history-name">${esc(e.type === "Medicine" ? e.medicine : e.type === "Feed" ? ((e.feedKind || "Liquid") === "Solid" ? "Meal" : e.feedKind === "Breast" ? "Breast milk" : "Bottle") : e.type)}</span><br><span class="history-detail">${esc(detail)}</span>${isFutureEvent(e) ? '<span class="future-tag">Future time · tap to fix</span>' : ""}</span><span class="history-time">${esc(dateShort(e.startTime))}<br>${esc(clock(e.startTime))}</span></button>`;
         }
@@ -4192,7 +4199,7 @@
           $("settingsNapEnd").value = String(b.nap_end_hour ?? 18);
           $("settingsMilk").value = localStorage.getItem(LS.milk) || "oz";
           $("connectionInfo").textContent =
-            `Version 3.7.3 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
+            `Version 3.7.5 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
           openModal("settingsModal");
         }
         $("saveSettings").onclick = async () => {
