@@ -22,6 +22,10 @@
         --acc: #1f6f5c; --acc-ink: #ffffff; --danger: #a3283c; --danger-bg: #fbe9ec;
         --sleep-bg: #e4e6f8; --sleep-ink: #34388a; --feed-bg: #dcf0e5; --feed-ink: #1b5e4d;
         --diaper-bg: #faeacb; --diaper-ink: #6e4a00; --meds-bg: #f7dee5; --meds-ink: #832b45;
+        /* Chart colours. Each stacked set was checked for colour-blind separation. */
+        --v-asleep: #5a5fd6; --v-awake: #d9a93a; --v-na: #d5dbd6; --v-weight: #158a6c;
+        --v-breast: #158a6c; --v-bottle: #4f9bd9; --v-meal: #e08a3c;
+        --v-wet: #4a96d6; --v-dirty: #a05c10; --v-both: #e0a52e;
       }
       * { box-sizing: border-box; }
       html, body { margin: 0; width: 100%; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; }
@@ -115,26 +119,121 @@
       .panel-stat-label, .sleep-night-mini .label { margin: 0; }
       .panel-stat-value, .sleep-night-mini .value { font-size: 16px; font-weight: 700; text-align: right; }
       .today-card { margin-bottom: 14px; padding: 8px 14px; border-radius: 16px; background: var(--bg); }
-      .sleep-day { padding: 8px 0 10px; }
-      .sleep-day.split { margin-top: 4px; border-top: 1px solid var(--line); }
-      .card-head { padding: 6px 0 4px; }
+      /* Insights: a full page over Home. Sheets (z-index 50) still open above it. */
+      .tl-links { display: inline-flex; align-items: center; gap: 8px; }
+      .insights-link { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: 18px; background: var(--feed-bg); color: var(--feed-ink); font-size: 15px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+      .history-link { text-transform: none; letter-spacing: 0; }
+      .page { position: fixed; inset: 0; z-index: 40; display: none; justify-content: center; background: var(--bg); padding-top: env(safe-area-inset-top); }
+      .page.open { display: flex; animation: page-in 0.2s ease-out; }
+      @keyframes page-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+      .page-inner { width: min(100%, 720px); height: 100%; display: flex; flex-direction: column; }
+      .page-head { display: flex; align-items: center; gap: 10px; padding: 10px 16px 8px; }
+      .page-back { flex-shrink: 0; width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--line); background: var(--card); display: inline-flex; align-items: center; justify-content: center; }
+      .page-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .page-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 16px calc(28px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+      .page-scroll > * { flex-shrink: 0; }
+      .ins-card { border-radius: 18px; background: var(--card); border: 1px solid var(--line); padding: 14px 16px 6px; }
+      .ins-card-title { font-size: 17px; font-weight: 700; }
+      .tag { margin-left: 2px; padding: 2px 8px; border-radius: 999px; background: var(--seg); font-size: 11px; font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
+      .fine { margin: 0; padding: 6px 0 8px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+      .ins-card .sleep-day + .fine { border-top: 1px solid var(--line); }
+      .sleep-day { padding: 10px 0; }
+      .sleep-day + .sleep-day { border-top: 1px solid var(--line); }
       .sleep-day-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
       .sleep-day-range { font-weight: 500; letter-spacing: 0; text-transform: none; }
       .sleep-day-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
       .sleep-day-totals small { display: block; font-size: 13px; color: var(--muted); }
-      .sleep-day-totals strong { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+      .sleep-day-totals strong { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
       .sleep-day-totals .asleep { color: var(--sleep-ink); }
       .sleep-bar { display: flex; gap: 2px; height: 8px; margin: 8px 0 6px; border-radius: 999px; overflow: hidden; background: var(--seg); }
       .sleep-bar i { display: block; min-width: 0; }
-      .sleep-bar .asleep, .sleep-dot.asleep { background: #5a5fd6; }
-      .sleep-bar .awake, .sleep-dot.awake { background: #d9a93a; }
-      .sleep-day-legend { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
-      .sleep-dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; }
-      .weight-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; }
-      .weight-info { min-width: 0; }
-      .weight-line { margin-top: 2px; font-size: 14px; color: var(--muted); }
-      .weight-line strong { font-size: 16px; font-weight: 700; color: var(--ink); }
-      .weight-btn { flex-shrink: 0; height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line); background: var(--card); color: var(--acc); font-size: 15px; font-weight: 600; }
+      .sleep-day-legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 13px; color: var(--muted); }
+      .key { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; }
+      .c-asleep { background: var(--v-asleep); } .c-awake { background: var(--v-awake); } .c-na { background: var(--v-na); }
+      .c-breast { background: var(--v-breast); } .c-bottle { background: var(--v-bottle); } .c-meal { background: var(--v-meal); }
+      .c-wet { background: var(--v-wet); } .c-dirty { background: var(--v-dirty); } .c-both { background: var(--v-both); }
+      .metric-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+      .metric { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); text-align: left; }
+      .metric-top { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+      .metric strong { font-size: 26px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; }
+      .metric .metric-label { font-size: 13px; font-weight: 600; line-height: 1.25; }
+      .metric small { font-size: 12px; color: var(--muted); }
+      .range-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; padding: 4px 2px 0; }
+      .range-text { font-size: 13px; color: var(--muted); }
+      .range-text b { display: block; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+      .seg.mini { padding: 3px; border-radius: 14px; }
+      .seg.mini button { flex: none; min-height: 38px; padding: 0 12px; border-radius: 11px; font-size: 14px; }
+      .acc { border-radius: 18px; background: var(--card); border: 1px solid var(--line); overflow: hidden; }
+      .acc-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; border: 0; background: none; text-align: left; }
+      .acc-text { flex: 1; min-width: 0; }
+      .acc-title { display: block; font-size: 16px; font-weight: 700; }
+      .acc-sum { display: block; margin-top: 1px; font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .acc-chev { flex-shrink: 0; color: var(--muted); transition: transform 0.2s ease; }
+      .acc.open .acc-chev { transform: rotate(180deg); }
+      .acc-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.24s ease; }
+      .acc.open .acc-panel { grid-template-rows: 1fr; }
+      .acc-wrap { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s 0.24s; }
+      .acc.open .acc-wrap { visibility: visible; transition-delay: 0s; }
+      .acc-body { padding: 2px 14px 14px; }
+      .sub-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; margin: 16px 0 8px; }
+      .sub-head:first-child { margin-top: 0; }
+      .sub-title { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+      .sub-note { font-size: 13px; color: var(--muted); }
+      .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .stat { min-width: 0; padding: 10px 12px; border-radius: 12px; background: var(--bg); }
+      .stat small { display: block; font-size: 12px; line-height: 1.3; color: var(--muted); }
+      .stat strong { display: block; margin-top: 2px; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+      .stat span { display: block; font-size: 12px; color: var(--muted); }
+      .stat.wide { grid-column: 1 / -1; }
+      .empty-note { padding: 14px 12px; border-radius: 12px; background: var(--bg); font-size: 14px; line-height: 1.45; color: var(--muted); }
+      .empty-note button { margin-left: 2px; padding: 0; border: 0; background: none; color: var(--acc); font-weight: 600; text-decoration: underline; }
+      .plot { position: relative; height: 132px; margin: 6px 0 0 34px; }
+      .plot .gl { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+      .plot .gl span { position: absolute; right: 100%; bottom: -6px; margin-right: 6px; font-size: 11px; line-height: 12px; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+      .plot .ref { position: absolute; left: 0; right: 0; z-index: 2; border-top: 1.5px dashed var(--muted); pointer-events: none; }
+      .cols, .xaxis { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+      .cols { position: absolute; inset: 0; }
+      .col { display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; height: 100%; min-width: 0; padding: 0; border: 0; border-radius: 6px; background: none; }
+      .col.sel { background: rgba(22, 33, 29, 0.07); }
+      .col i { display: block; flex-shrink: 0; width: min(24px, 66%); min-height: 1px; }
+      .col i:last-child { border-radius: 4px 4px 0 0; }
+      .col.none::before { content: ""; width: 8px; height: 2px; margin-bottom: 1px; border-radius: 1px; background: var(--v-na); }
+      .xaxis { margin: 5px 0 0 34px; font-size: 11px; color: var(--muted); text-align: center; }
+      .xaxis span { min-width: 0; white-space: nowrap; }
+      .chart-tip { min-height: 21px; margin-top: 8px; font-size: 14px; line-height: 1.5; }
+      .chart-tip.hint { color: var(--muted); }
+      .legend { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; font-size: 13px; color: var(--muted); }
+      .legend .key { border-radius: 3px; }
+      .legend .key.dash { width: 16px; height: 0; border-radius: 0; border-top: 1.5px dashed var(--muted); vertical-align: middle; }
+      .tline { position: relative; height: 28px; margin-top: 6px; border-radius: 6px; overflow: hidden; background: var(--v-na); }
+      .tline button { position: absolute; top: 0; bottom: 0; min-width: 2px; padding: 0; border: 0; border-right: 1px solid var(--card); border-left: 1px solid var(--card); }
+      .tline button.sel { box-shadow: inset 0 0 0 2px var(--ink); }
+      .taxis { position: relative; height: 16px; margin-top: 4px; font-size: 11px; color: var(--muted); }
+      .taxis span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+      .taxis span.first { transform: none; } .taxis span.last { transform: translateX(-100%); }
+      .wplot { margin-left: 58px; height: 148px; }
+      .wplot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+      .wplot polyline { fill: none; stroke: var(--v-weight); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+      .pt { position: absolute; z-index: 3; width: 28px; height: 28px; margin: 0 0 -14px -14px; padding: 0; border: 0; border-radius: 50%; background: none; }
+      .pt::after { content: ""; position: absolute; left: 8px; top: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--v-weight); border: 2px solid var(--card); }
+      .pt.sel::after { left: 6px; top: 6px; width: 12px; height: 12px; }
+      .waxis { display: flex; justify-content: space-between; margin: 6px 0 0 58px; font-size: 11px; color: var(--muted); }
+      .recs { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+      .rec { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; width: 100%; min-height: 52px; padding: 8px 12px; border: 0; border-top: 1px solid var(--line); background: var(--card); text-align: left; }
+      .rec:first-child { border-top: 0; }
+      .rec b { font-size: 15px; font-weight: 600; }
+      .rec span { font-size: 13px; color: var(--muted); }
+      .rec .r { text-align: right; }
+      div.rec { cursor: default; }
+      .history-dates { display: flex; align-items: center; gap: 12px; margin: -4px 0 8px; }
+      .history-dates span { flex: 1; min-width: 0; font-size: 14px; color: var(--muted); }
+      .history-note { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+      /* iOS draws date fields at their own width unless told otherwise. */
+      input[type="date"].input { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; }
+      input[type="date"].input::-webkit-date-and-time-value { text-align: left; }
+      @media (min-width: 600px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .stat.wide { grid-column: auto; } .plot { height: 168px; } }
+      @media (prefers-reduced-motion: reduce) { .page.open { animation: none; } .acc-panel, .acc-chev, .acc-wrap { transition: none; } }
+      #insSections { display: flex; flex-direction: column; gap: 12px; }
       .nap-list { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
       .nap-line { width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--sleep-bg); color: var(--sleep-ink); font-size: 15px; font-weight: 600; text-align: left; }
       .row-sub { font-size: 14px; color: var(--muted); }
@@ -189,7 +288,11 @@
       </section>
       <div class="tl-head">
         <span>Last 24 hours</span>
-        <button class="history-link" id="historyLink">All history ›</button>
+        <span class="tl-links">
+          <button class="insights-link" type="button" id="insightsLink">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11M12 20V4M19 20v-6" /></svg>Insights</button
+          ><button class="history-link" type="button" id="historyLink">All history ›</button>
+        </span>
       </div>
       <div class="timeline" id="timeline"></div>
       <nav class="logbar" aria-label="Log an entry">
@@ -208,6 +311,7 @@
 
     <!-- Still written to by render(); not shown in the timeline layout. -->
     <div class="hidden" id="legacySummary">
+      <span id="feedTodaySummary"></span><span id="diaperTodaySummary"></span><span id="medicineTodaySummary"></span>
       <div id="feedTodayList"></div>
       <div id="diaperTodayList"></div>
       <div id="medicineTodayList"></div>
@@ -215,6 +319,33 @@
       <div id="lastDiaperRow"><div id="lastDiaper"></div></div>
       <div id="lastMedicineRow"><div id="lastMedicine"></div></div>
       <span id="feedTiny"></span><span id="diaperTiny"></span><span id="medicineTiny"></span>
+    </div>
+
+    <!-- Insights: what the accumulated entries say. Sections are filled in by renderInsights(). -->
+    <div class="page" id="insightsPage" role="dialog" aria-modal="true" aria-labelledby="insightsTitle">
+      <div class="page-inner">
+        <header class="page-head">
+          <button class="page-back" type="button" id="insightsBack" aria-label="Back to Home">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+          <h2 id="insightsTitle">Insights</h2>
+        </header>
+        <div class="page-scroll" id="insightsScroll">
+          <div class="baby-tabs hidden" id="insightsBabies"></div>
+          <section class="ins-card" id="insGlance" aria-label="Sleep at a glance"></section>
+          <div class="metric-row" id="insMetrics"></div>
+          <div class="range-row">
+            <div class="range-text"><b>Trends</b><span id="insRangeLabel"></span></div>
+            <div class="seg mini" id="insRange" role="group" aria-label="Days of history for the trend charts">
+              <button type="button" data-range="7">7 days</button
+              ><button type="button" data-range="14">14 days</button
+              ><button type="button" data-range="30">30 days</button>
+            </div>
+          </div>
+          <div id="insSections"></div>
+          <p class="fine" id="insStatus"></p>
+        </div>
+      </div>
     </div>
 
     <div class="backdrop" id="sleepModal">
@@ -457,24 +588,6 @@
           <h3>History</h3>
           <button class="close" data-close="historyModal">×</button>
         </div>
-        <div class="today-card">
-          <div class="sleep-day-head card-head"><span>Past 24 hours</span><span class="sleep-day-range" id="last24Range"></span></div>
-          <div class="panel-stat"><span class="panel-stat-label">Feeds</span><span class="panel-stat-value" id="feedTodaySummary">—</span></div>
-          <div class="panel-stat"><span class="panel-stat-label">Diapers</span><span class="panel-stat-value" id="diaperTodaySummary">—</span></div>
-          <div class="panel-stat"><span class="panel-stat-label">Medicine</span><span class="panel-stat-value" id="medicineTodaySummary">—</span></div>
-          <div id="sleepLast24"></div>
-        </div>
-        <div class="today-card" id="sleepYesterday"></div>
-        <div class="today-card">
-          <div class="weight-row">
-            <div class="weight-info">
-              <span class="panel-stat-label">Weight</span>
-              <div class="weight-line"><strong id="weightValue">—</strong></div>
-              <div class="weight-line" id="weightWhen"></div>
-            </div>
-            <button class="weight-btn" type="button" id="weightOpen">Add</button>
-          </div>
-        </div>
         <div class="history-filters" id="historyFilters">
           <button class="history-filter active" data-history-filter="All">
             All</button
@@ -488,6 +601,22 @@
             Meds
           </button>
         </div>
+        <div class="history-dates">
+          <button class="history-link" type="button" id="historyDatesToggle" aria-expanded="false" aria-controls="historyDatesFields">Choose dates</button>
+          <span id="historyDatesLabel"></span>
+          <button class="history-link hidden" type="button" id="historyDatesClear">Clear</button>
+        </div>
+        <div class="two-col hidden" id="historyDatesFields">
+          <div class="field">
+            <label for="historyFrom">From</label
+            ><input class="input" id="historyFrom" type="date" />
+          </div>
+          <div class="field">
+            <label for="historyTo">To</label
+            ><input class="input" id="historyTo" type="date" />
+          </div>
+        </div>
+        <p class="history-note hidden" id="historyNote"></p>
         <div class="future-note hidden" id="historyFutureNote"></div>
         <div class="history-list" id="historyList"></div>
       </div>
@@ -514,7 +643,8 @@
           <label for="weightDate">Date weighed</label
           ><input class="input" id="weightDate" type="date" />
         </div>
-        <button class="primary" id="saveWeight">Save Weight</button>
+        <button class="primary" id="saveWeight">Save Weight</button
+        ><button class="danger hidden" id="deleteWeight">Delete Entry</button>
       </div>
     </div>
 
@@ -721,6 +851,8 @@
           medAmount: "bt3.medAmount",
           medUnit: "bt3.medUnit",
           weather: "bt3.weather",
+          insightsRange: "bt3.insightsRange",
+          weights: "bt3.weights",
         };
         const $ = (id) => document.getElementById(id);
         const db = window.supabase.createClient(
@@ -1105,6 +1237,7 @@
           }
           saveCache();
           renderSync();
+          dataChanged();
         }
 
         // "When?" chips: minutes ago, or "other" for the date and time picker.
@@ -1148,9 +1281,10 @@
           Feed: '<path d="M9 3h6v3l2 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3z"/><path d="M7 13h10"/>',
           Diaper: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
           Medicine: '<path d="M12 5v14M5 12h14"/>',
+          Weight: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 10.5a3.5 3.5 0 0 1 7 0z"/><path d="M12 10.5l1.6-2.4"/>',
         };
         function ico(type) {
-          const k = { Sleep: "sleep", Feed: "feed", Diaper: "diaper" }[type] || "meds";
+          const k = { Sleep: "sleep", Feed: "feed", Diaper: "diaper", Weight: "feed" }[type] || "meds";
           return `<span class="ico k-${k}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[type] || ICON_PATHS.Medicine}</svg></span>`;
         }
         function timelineText(e) {
@@ -1241,19 +1375,130 @@
           if (now < d) d.setDate(d.getDate() - 1);
           return d;
         }
-        // Feeds, diapers and medicine are counted over the 24 hours up to this
-        // minute, by the clock: at 4:38 PM that is 4:39 PM yesterday through 4:38 PM
-        // today. Nothing resets at midnight or in the morning.
-        function last24OfType(type) {
-          const now = Date.now(),
-            firstMinute = Math.floor(now / 60000) - 1439;
-          return state.events
+        // ---- One set of calculations for Home, History and Insights -------------
+        // Times are compared in whole clock minutes, so a total always agrees with
+        // the times shown on screen, and the same number is the same everywhere.
+        const MIN = 60000,
+          EVENT_LIMIT = 250;
+        const minuteOf = (v) => Math.floor(new Date(v).getTime() / MIN);
+        const nowMinute = () => Math.floor(Date.now() / MIN);
+        function dayStart(d = new Date(), plusDays = 0) {
+          const x = new Date(d);
+          x.setHours(0, 0, 0, 0);
+          if (plusDays) x.setDate(x.getDate() + plusDays);
+          return x;
+        }
+        // The 24 hours up to this minute: at 9:43 PM, from 9:43 PM yesterday to now.
+        function last24Window() {
+          const to = nowMinute();
+          return { from: to - 1440, to, rolling: true };
+        }
+        // One calendar day: local midnight to the next local midnight (23, 24 or 25
+        // hours when the clocks change).
+        function dayWindow(day) {
+          return {
+            from: minuteOf(dayStart(day)),
+            to: minuteOf(dayStart(day, 1)),
+            day: dayStart(day),
+          };
+        }
+        // Every sleep as one stretch, in minutes. Entries that overlap or touch are
+        // merged so nothing is counted twice, a sleep still running ends now, and
+        // entries dated in the future are left out.
+        function sleepSessions(events) {
+          const now = nowMinute(),
+            out = [];
+          const raw = events
+            .filter((e) => e.type === "Sleep" && e.startTime)
+            .map((e) => ({
+              s: minuteOf(e.startTime),
+              e: e.endTime ? Math.min(minuteOf(e.endTime), now) : now,
+              open: !e.endTime,
+            }))
+            .filter((x) => x.e > x.s)
+            .sort((a, b) => a.s - b.s);
+          for (const x of raw) {
+            const last = out[out.length - 1];
+            if (last && x.s <= last.e) {
+              if (x.e > last.e) {
+                last.e = x.e;
+                last.open = x.open;
+              } else if (x.open && x.e === last.e) last.open = true;
+            } else out.push({ ...x });
+          }
+          return out;
+        }
+        // Sleep inside one window: only the part of each sleep that falls inside it.
+        // Time before the first entry ever logged is "not tracked", not awake.
+        function sleepIn(sessions, win, trackedFrom = -Infinity) {
+          const to = Math.min(win.to, nowMinute()),
+            total = Math.max(0, to - win.from),
+            spans = [];
+          for (const x of sessions) {
+            const s = Math.max(x.s, win.from),
+              e = Math.min(x.e, to);
+            if (e > s) spans.push([s, e]);
+          }
+          const asleep = spans.reduce((n, [s, e]) => n + e - s, 0),
+            untracked = Math.max(
+              0,
+              Math.min(total - asleep, Math.min(trackedFrom, to) - win.from),
+            );
+          return {
+            from: win.from,
+            to,
+            total,
+            asleep,
+            untracked,
+            awake: total - asleep - untracked,
+            spans,
+          };
+        }
+        // Feeds, diapers or medicine inside one window, oldest first, by the clock.
+        function pointsIn(events, type, win) {
+          const now = Date.now();
+          return events
             .filter((e) => {
               if (e.type !== type || !e.startTime) return false;
-              const at = new Date(e.startTime).getTime();
-              return at <= now && Math.floor(at / 60000) >= firstMinute;
+              const at = new Date(e.startTime).getTime(),
+                m = Math.floor(at / MIN);
+              return (
+                at <= now && m >= win.from && (win.rolling ? m <= win.to : m < win.to)
+              );
             })
             .sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+        }
+        function last24OfType(type) {
+          return pointsIn(state.events, type, last24Window());
+        }
+        function feedCounts(feeds) {
+          const c = { total: feeds.length, breast: 0, bottle: 0, meal: 0, oz: 0 };
+          for (const e of feeds) {
+            const kind = e.feedKind || "Liquid";
+            if (kind === "Breast") c.breast++;
+            else if (kind === "Solid") c.meal++;
+            else {
+              c.bottle++;
+              c.oz += Number(e.amount) || 0;
+            }
+          }
+          return c;
+        }
+        // A wet and dirty diaper is one change, counted once under "both".
+        function diaperCounts(diapers) {
+          const c = { total: diapers.length, wet: 0, dirty: 0, both: 0 };
+          for (const e of diapers) {
+            if (e.details === "Both") c.both++;
+            else if (e.details === "Dirty") c.dirty++;
+            else if (e.details === "Wet") c.wet++;
+          }
+          return c;
+        }
+        function pct(part, total) {
+          return total ? Math.round((part / total) * 1000) / 10 : 0;
+        }
+        function plural(n, one, many = `${one}s`) {
+          return `${n} ${n === 1 ? one : many}`;
         }
         function eventButton(e, label, timeText) {
           return `<button class="panel-event" type="button" data-panel-event-id="${esc(e.id)}"><span>${esc(label)}</span><span class="panel-event-time">${esc(timeText || clock(e.startTime))}</span></button>`;
@@ -1701,8 +1946,7 @@
           $("logFor").textContent = `Log for ${baby.name || "baby"}`;
           renderTimeline();
           renderTabbedSummaries(a);
-          renderSleepDays();
-          renderWeight();
+          renderInsights();
           renderSync();
         }
         function renderLast(id, e, main) {
@@ -1736,7 +1980,13 @@
           );
         }
         function findEvent(id) {
-          return state.events.find((e) => e.id === id) || null;
+          // Recent entries first, then older ones loaded for Insights or a History date range.
+          return (
+            state.events.find((e) => e.id === id) ||
+            insights.events.find((e) => e.id === id) ||
+            (historyRange.events || []).find((e) => e.id === id) ||
+            null
+          );
         }
 
         async function loadMember() {
@@ -1791,8 +2041,10 @@
           state.selectedBabyId = id;
           localStorage.setItem(LS.selectedBaby, id);
           state.events = [];
+          resetInsights();
           render();
           await loadEvents();
+          if (insights.open) loadInsights();
         }
         async function subscribeRealtime() {
           if (state.realtime) await db.removeChannel(state.realtime);
@@ -1812,6 +2064,7 @@
                 if (!r || r.baby_id === state.selectedBabyId) {
                   clearTimeout(refreshTimer);
                   refreshTimer = setTimeout(loadEvents, 120);
+                  dataChanged();
                 }
               },
             )
@@ -1824,6 +2077,21 @@
                 filter: `family_id=eq.${state.familyId}`,
               },
               () => refresh(),
+            )
+            .subscribe();
+          // Weigh-ins get their own channel, so a problem there cannot stop the one above.
+          if (state.weightsChannel) await db.removeChannel(state.weightsChannel);
+          state.weightsChannel = db
+            .channel("baby-tracker-weights")
+            .on(
+              "postgres_changes",
+              {
+                event: "*",
+                schema: "public",
+                table: "weights",
+                filter: `family_id=eq.${state.familyId}`,
+              },
+              () => dataChanged(),
             )
             .subscribe();
         }
@@ -2417,126 +2685,1059 @@
         function openHistory() {
           closeModal("sleepModal");
           renderHistory();
-          renderSleepDays();
-          renderWeight();
           openModal("historyModal");
+          if (historyRangeActive()) loadHistoryRange();
         }
 
-        // Sleep inside one stretch of time, in whole clock minutes. A sleep that
-        // crosses midnight counts only the part inside the stretch, a sleep still
-        // running counts up to now, and overlapping entries are not counted twice.
-        function sleepInWindow(fromMs, toMs, events = state.events) {
-          const minute = (v) => Math.floor(new Date(v).getTime() / 60000),
-            nowMin = Math.floor(Date.now() / 60000),
-            from = Math.floor(fromMs / 60000),
-            to = Math.min(Math.floor(toMs / 60000), nowMin);
-          const spans = events
-            .filter((e) => e.type === "Sleep" && e.startTime)
-            .map((e) => [
-              Math.max(from, minute(e.startTime)),
-              Math.min(to, e.endTime ? minute(e.endTime) : nowMin),
-            ])
-            .filter(([start, end]) => end > start)
-            .sort((a, b) => a[0] - b[0]);
-          let asleep = 0,
-            edge = from;
-          for (const [start, end] of spans) {
-            const begin = Math.max(start, edge);
-            if (end > begin) {
-              asleep += end - begin;
-              edge = end;
+        // ---- Insights -------------------------------------------------------------
+        // Home answers "what is happening now", History "what happened when".
+        // Insights answers "what do the entries add up to", for the selected baby only.
+        const INSIGHT_DAYS = 30;
+        const SECTIONS = [
+          ["sleep", "Sleep", "Sleep analytics"],
+          ["weight", "Weight", "Weight & growth"],
+          ["feed", "Feed", "Feeding"],
+          ["diaper", "Diaper", "Diapers"],
+          ["med", "Medicine", "Medication"],
+        ];
+        const insights = {
+          open: false,
+          ready: false, // the last 30 days are loaded for insights.babyId
+          loading: false,
+          error: "",
+          babyId: null,
+          token: 0,
+          loadedAt: 0,
+          events: [],
+          hasOlder: false,
+          weights: [],
+          weightsState: "idle", // idle | ok | missing | error
+          days: [7, 14, 30].includes(Number(localStorage.getItem(LS.insightsRange)))
+            ? Number(localStorage.getItem(LS.insightsRange))
+            : 7,
+          openSections: {},
+          timeline: "last24",
+          picked: {},
+        };
+        const htmlCache = {};
+        // Only touch the page when something changed, so an open section does not
+        // flicker or lose its place every time the clock ticks.
+        function setHtml(id, html) {
+          if (htmlCache[id] === html) return;
+          htmlCache[id] = html;
+          $(id).innerHTML = html;
+        }
+        function resetInsights() {
+          insights.token++;
+          Object.assign(insights, {
+            ready: false,
+            loading: false,
+            error: "",
+            babyId: null,
+            events: [],
+            hasOlder: false,
+            weights: [],
+            weightsState: "idle",
+            picked: {},
+          });
+        }
+        // Everything known about the selected baby: the live recent entries, plus
+        // older days loaded for Insights. Live entries win, so an edit shows at once.
+        function insightEvents() {
+          const live = state.events;
+          if (
+            !insights.ready ||
+            insights.babyId !== state.selectedBabyId ||
+            live.length < EVENT_LIMIT
+          )
+            return live;
+          const ids = new Set();
+          let oldest = Infinity;
+          for (const e of live) {
+            ids.add(e.id);
+            const t = new Date(e.startTime).getTime();
+            if (t < oldest) oldest = t;
+          }
+          return live.concat(
+            insights.events.filter(
+              (e) => !ids.has(e.id) && new Date(e.startTime).getTime() < oldest,
+            ),
+          );
+        }
+        // The minute tracking began: the first entry ever logged for this baby.
+        // -Infinity when there are entries older than anything loaded.
+        function trackedFromMinute(events) {
+          if (!events.length) return Infinity;
+          const known =
+            insights.ready && insights.babyId === state.selectedBabyId
+              ? !insights.hasOlder
+              : state.events.length < EVENT_LIMIT;
+          if (!known) return -Infinity;
+          let first = Infinity;
+          for (const e of events) {
+            const m = minuteOf(e.startTime);
+            if (m < first) first = m;
+          }
+          return first;
+        }
+        async function fetchWeights(babyId) {
+          try {
+            const { data, error } = await db
+              .from("weights")
+              .select("*")
+              .eq("family_id", state.familyId)
+              .eq("baby_id", babyId)
+              .order("weighed_on", { ascending: true });
+            if (error) throw error;
+            const rows = (data || [])
+              .map((r) => ({
+                id: r.id,
+                on: String(r.weighed_on).slice(0, 10),
+                oz: Number(r.weight_oz),
+                by: r.recorded_by || "",
+                createdAt: r.created_at || "",
+              }))
+              .filter((r) => Number.isFinite(r.oz))
+              .sort((a, b) =>
+                a.on === b.on
+                  ? String(a.createdAt).localeCompare(String(b.createdAt))
+                  : a.on < b.on
+                    ? -1
+                    : 1,
+              );
+            try {
+              const all = JSON.parse(localStorage.getItem(LS.weights) || "{}");
+              all[babyId] = rows;
+              localStorage.setItem(LS.weights, JSON.stringify(all));
+            } catch (_) {}
+            return { state: "ok", rows };
+          } catch (e) {
+            const code = String(e?.code || ""),
+              msg = String(e?.message || "").toLowerCase();
+            const missing =
+              code === "PGRST205" ||
+              code === "42P01" ||
+              (msg.includes("weights") &&
+                (msg.includes("could not find") || msg.includes("does not exist")));
+            if (!missing) console.warn("weights", e);
+            return { state: missing ? "missing" : "error", rows: [] };
+          }
+        }
+        async function loadInsights() {
+          if (!state.member || !state.familyId) return;
+          const babyId = state.selectedBabyId,
+            token = ++insights.token;
+          insights.loading = true;
+          insights.error = "";
+          renderInsights();
+          try {
+            const from = dayStart(new Date(), -(INSIGHT_DAYS + 3)).toISOString(),
+              rows = [];
+            for (let page = 0; page < 10; page++) {
+              const { data, error } = await db
+                .from("events")
+                .select("*")
+                .eq("family_id", state.familyId)
+                .eq("baby_id", babyId)
+                .gte("start_time", from)
+                .order("start_time", { ascending: false })
+                .range(page * 1000, page * 1000 + 999);
+              if (error) throw error;
+              rows.push(...(data || []));
+              if (!data || data.length < 1000) break;
+            }
+            const older = await db
+              .from("events")
+              .select("id")
+              .eq("family_id", state.familyId)
+              .eq("baby_id", babyId)
+              .lt("start_time", from)
+              .limit(1);
+            if (older.error) throw older.error;
+            const w = await fetchWeights(babyId);
+            if (token !== insights.token || babyId !== state.selectedBabyId) return;
+            Object.assign(insights, {
+              babyId,
+              events: rows.map(normalizeEvent),
+              hasOlder: !!(older.data && older.data.length),
+              ready: true,
+              loadedAt: Date.now(),
+              weights: w.rows,
+              weightsState: w.state,
+            });
+          } catch (e) {
+            console.error(e);
+            if (token !== insights.token) return;
+            insights.error = navigator.onLine
+              ? "Older days could not be loaded."
+              : "You are offline, so older days are not loaded.";
+          } finally {
+            if (token === insights.token) {
+              insights.loading = false;
+              renderInsights();
             }
           }
-          const total = Math.max(0, to - from);
-          return { total, asleep, awake: total - asleep };
         }
-        // Two stretches: the 24 hours up to this minute, and all of yesterday
-        // (the calendar day, midnight to midnight).
-        function sleepDays(now = new Date()) {
-          const today = new Date(now);
-          today.setHours(0, 0, 0, 0);
-          const yesterday = new Date(today);
-          yesterday.setDate(yesterday.getDate() - 1);
-          // At 4:38 PM the 24 hours are 4:39 PM yesterday through 4:38 PM today.
-          const since = new Date(now.getTime() - 86400000 + 60000);
-          return {
-            last24: {
-              range: `Since ${clock(since)} ${dateShort(since).toLowerCase()}`,
-              ...sleepInWindow(now.getTime() - 86400000, now.getTime()),
-            },
-            yesterday: {
-              range: `${yesterday.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} · 12:00 AM–11:59 PM`,
-              ...sleepInWindow(yesterday.getTime(), today.getTime()),
-            },
-          };
+        // Something was added, changed or removed (here or on the other phone).
+        let dataTimer = null;
+        function dataChanged() {
+          clearTimeout(dataTimer);
+          dataTimer = setTimeout(() => {
+            if (insights.open) loadInsights();
+            if (historyRangeActive() && $("historyModal").classList.contains("open"))
+              loadHistoryRange();
+          }, 400);
         }
-        function sleepDayBlock(title, s) {
-          const pct = s.total ? Math.round((s.asleep / s.total) * 1000) / 10 : 0,
-            asleepPct = s.total ? `${pct.toFixed(1)}%` : "—",
-            awakePct = s.total ? `${(100 - pct).toFixed(1)}%` : "—";
-          return `<div class="sleep-day${title ? "" : " split"}">${title ? `<div class="sleep-day-head"><span>${esc(title)}</span><span class="sleep-day-range">${esc(s.range)}</span></div>` : ""}<div class="sleep-day-totals"><div><small>Total sleep</small><strong class="asleep">${esc(duration(s.asleep))}</strong></div><div><small>Total awake</small><strong>${esc(duration(s.awake))}</strong></div></div><div class="sleep-bar" role="img" aria-label="Asleep ${asleepPct}, awake ${awakePct}">${s.asleep ? `<i class="asleep" style="flex:${s.asleep}"></i>` : ""}${s.awake ? `<i class="awake" style="flex:${s.awake}"></i>` : ""}</div><div class="sleep-day-legend"><span><i class="sleep-dot asleep"></i>Asleep: ${asleepPct}</span><span><i class="sleep-dot awake"></i>Awake: ${awakePct}</span></div></div>`;
+        function openInsights() {
+          if (!state.member) return openModal("setupModal");
+          insights.open = true;
+          $("insightsPage").classList.add("open");
+          $("insightsScroll").scrollTop = 0;
+          renderInsights();
+          if (
+            !insights.ready ||
+            insights.babyId !== state.selectedBabyId ||
+            Date.now() - insights.loadedAt > 60000
+          )
+            loadInsights();
         }
-        function renderSleepDays() {
-          const d = sleepDays();
-          // The past 24 hours share a card, and its heading, with the counts above.
-          $("last24Range").textContent = d.last24.range;
-          $("sleepLast24").innerHTML = sleepDayBlock("", d.last24);
-          $("sleepYesterday").innerHTML = sleepDayBlock("Yesterday", d.yesterday);
+        function closeInsights() {
+          insights.open = false;
+          $("insightsPage").classList.remove("open");
+        }
+        function toggleSection(key, open = !insights.openSections[key]) {
+          insights.openSections[key] = open;
+          const el = document.querySelector(`.acc[data-section="${key}"]`);
+          el.classList.toggle("open", open);
+          el.querySelector(".acc-head").setAttribute("aria-expanded", String(open));
+          renderInsights();
+          return el;
         }
 
-        // The latest weigh-in is kept on the baby, so both phones see the same one.
+        // Small formatters
+        const fromMinute = (m) => new Date(m * MIN);
+        const fmtDay = (d) =>
+          new Date(d).toLocaleDateString([], { month: "short", day: "numeric" });
+        const fmtDayName = (d) =>
+          new Date(d).toLocaleDateString([], {
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+          });
+        const stamp = (m) => `${fmtDay(fromMinute(m))}, ${clock(fromMinute(m))}`;
+        const dur = (m) => (m == null || !Number.isFinite(m) ? "—" : duration(m));
+        const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+        function niceScale(v) {
+          const step =
+            [1, 2, 5, 10, 20, 25, 50, 100, 200, 500].find((s) => v / s <= 4) || 1000,
+            max = Math.max(step, Math.ceil(v / step) * step),
+            ticks = [];
+          for (let t = 0; t <= max; t += step) ticks.push(t);
+          return { max, ticks };
+        }
+        const stat = (label, value, sub = "") =>
+          `<div class="stat"><small>${esc(label)}</small><strong>${esc(value)}</strong>${sub ? `<span>${esc(sub)}</span>` : ""}</div>`;
+        // A grid of tiles, two across on a phone. An odd one out takes the full row.
+        function statsGrid(...tiles) {
+          tiles = tiles.filter(Boolean);
+          if (tiles.length % 2)
+            tiles.push(tiles.pop().replace('class="stat"', 'class="stat wide"'));
+          return `<div class="stats">${tiles.join("")}</div>`;
+        }
+        const feedName = (e) =>
+          e.feedKind === "Breast"
+            ? `Breast milk${e.mealSize ? `, ${e.mealSize.toLowerCase()}` : ""}`
+            : (e.feedKind || "Liquid") === "Solid"
+              ? feedLabel(e, false)
+              : `Bottle, ${displayMilk(e.amount)}`;
+        const subHead = (title, note = "", extra = "") =>
+          `<div class="sub-head"><span class="sub-title">${esc(title)}</span>${note ? `<span class="sub-note">${esc(note)}</span>` : ""}${extra}</div>`;
+        const legend = (items) =>
+          `<div class="legend">${items.map(([cls, label]) => `<span><i class="key ${cls}"></i>${esc(label)}</span>`).join("")}</div>`;
+        function waitingNote() {
+          return insights.error
+            ? `<div class="empty-note">${esc(insights.error)} <button type="button" data-retry>Try again</button></div>`
+            : `<div class="empty-note">Loading the last ${INSIGHT_DAYS} days…</div>`;
+        }
+
+        // One bar chart for every daily trend.
+        // cols: [{ key, label, tip, parts: [[colour class, value], …] }]
+        function barChart(id, title, cols, max, ticks, opts = {}) {
+          const picked = cols.find((c) => c.key === insights.picked[id]);
+          const bars = cols
+            .map((c) => {
+              const sum = c.parts.reduce((n, [, v]) => n + v, 0),
+                fit = sum > max ? max / sum : 1,
+                segs = c.parts
+                  .filter(([, v]) => v > 0)
+                  .map(
+                    ([cls, v], i) =>
+                      `<i class="${cls}" style="height:${i ? `calc(${(((v * fit) / max) * 100).toFixed(2)}% - 2px)` : `${(((v * fit) / max) * 100).toFixed(2)}%`}"></i>`,
+                  )
+                  .join("");
+              return `<button type="button" class="col${segs ? "" : " none"}${picked === c ? " sel" : ""}" data-chart="${id}" data-key="${esc(c.key)}" aria-label="${esc(c.tip)}">${segs}</button>`;
+            })
+            .join("");
+          return (
+            `<div class="chart" role="group" aria-label="${esc(title)}">` +
+            `<div class="plot" style="--n:${cols.length}">` +
+            ticks
+              .map(
+                (t) =>
+                  `<div class="gl" style="bottom:${((t.v / max) * 100).toFixed(2)}%"><span>${esc(t.label)}</span></div>`,
+              )
+              .join("") +
+            (opts.ref
+              ? `<div class="ref" style="bottom:${((opts.ref.v / max) * 100).toFixed(2)}%"></div>`
+              : "") +
+            `<div class="cols">${bars}</div></div>` +
+            `<div class="xaxis" style="--n:${cols.length}" aria-hidden="true">${cols.map((c) => `<span>${esc(c.label)}</span>`).join("")}</div>` +
+            `<div class="chart-tip${picked ? "" : " hint"}" aria-live="polite">${esc(picked ? picked.tip : "Tap a bar for that day's numbers.")}</div>` +
+            (opts.legend || opts.ref
+              ? legend([...(opts.legend || []), ...(opts.ref ? [["dash", opts.ref.label]] : [])])
+              : "") +
+            `</div>`
+          );
+        }
+
+        // Sleep at a glance: one block per reporting window.
+        function sleepBlock(title, tag, range, s) {
+          const a = pct(s.asleep, s.total),
+            u = pct(s.untracked, s.total),
+            w = Math.max(0, Math.round((100 - a - u) * 10) / 10),
+            P = (n) => (s.total ? `${n.toFixed(1)}%` : "—");
+          return (
+            `<div class="sleep-day"><div class="sleep-day-head"><span>${esc(title)} <em class="tag">${esc(tag)}</em></span><span class="sleep-day-range">${esc(range)}</span></div>` +
+            `<div class="sleep-day-totals"><div><small>Time asleep</small><strong class="asleep">${esc(duration(s.asleep))}</strong></div><div><small>Time awake</small><strong>${esc(duration(s.awake))}</strong></div></div>` +
+            `<div class="sleep-bar" role="img" aria-label="Asleep ${P(a)}, awake ${P(w)}${s.untracked ? `, not tracked ${P(u)}` : ""}">` +
+            (s.asleep ? `<i class="c-asleep" style="flex:${s.asleep}"></i>` : "") +
+            (s.awake ? `<i class="c-awake" style="flex:${s.awake}"></i>` : "") +
+            (s.untracked ? `<i class="c-na" style="flex:${s.untracked}"></i>` : "") +
+            `</div><div class="sleep-day-legend"><span><i class="key c-asleep"></i>Asleep: ${P(a)}</span>` +
+            (s.untracked
+              ? `<span><i class="key c-na"></i>Not tracked: ${P(u)}</span>`
+              : "") +
+            `<span><i class="key c-awake"></i>Awake: ${P(w)}</span></div>` +
+            (s.untracked
+              ? `<p class="fine">Not tracked: ${esc(duration(s.untracked))} before the first entry was logged.</p>`
+              : "") +
+            `</div>`
+          );
+        }
+
+        // Exactly when the baby was asleep and awake across one window.
+        function sleepTimeline(ctx) {
+          const yesterday = insights.timeline === "yesterday",
+            s = yesterday ? ctx.sY : ctx.s24,
+            span = Math.max(1, s.to - s.from),
+            parts = [];
+          let at = s.from;
+          if (s.untracked) {
+            parts.push(["c-na", "Not tracked", at, at + s.untracked]);
+            at += s.untracked;
+          }
+          for (const [a, b] of s.spans) {
+            if (a > at) parts.push(["c-awake", "Awake (no sleep logged)", at, a]);
+            parts.push(["c-asleep", "Asleep", a, b]);
+            at = b;
+          }
+          if (s.to > at) parts.push(["c-awake", "Awake (no sleep logged)", at, s.to]);
+          const tips = parts.map(
+            ([, label, a, b]) =>
+              `${label} ${clock(fromMinute(a))} – ${clock(fromMinute(b))} · ${duration(b - a)}`,
+          );
+          const pickedAt = parts.findIndex(([, , a, b]) => `${a}-${b}` === insights.picked.tl);
+          const ticks = [],
+            t = fromMinute(s.from);
+          t.setMinutes(0, 0, 0);
+          while (minuteOf(t) < s.from || t.getHours() % 6) t.setHours(t.getHours() + 1);
+          for (; minuteOf(t) <= s.to; t.setHours(t.getHours() + 6)) {
+            const x = ((minuteOf(t) - s.from) / span) * 100;
+            ticks.push(
+              `<span class="${x < 7 ? "first" : x > 93 ? "last" : ""}" style="left:${x.toFixed(2)}%">${esc(t.toLocaleTimeString([], { hour: "numeric" }))}</span>`,
+            );
+          }
+          const seg = `<div class="seg mini" role="group" aria-label="Which day to show"><button type="button" data-tl="last24" class="${yesterday ? "" : "selected"}">Past 24 hours</button><button type="button" data-tl="yesterday" class="${yesterday ? "selected" : ""}">Yesterday</button></div>`;
+          return (
+            subHead("Sleep timeline", "", seg) +
+            `<div class="chart" role="group" aria-label="Sleep timeline"><div class="sub-note">${esc(yesterday ? `${fmtDayName(ctx.yday.day)}, midnight to midnight` : `${stamp(s.from)} – ${stamp(s.to)}`)}</div>` +
+            `<div class="tline">${parts
+              .map(
+                ([cls, , a, b], i) =>
+                  `<button type="button" class="${cls}${i === pickedAt ? " sel" : ""}" style="left:${(((a - s.from) / span) * 100).toFixed(3)}%;width:${(((b - a) / span) * 100).toFixed(3)}%" data-chart="tl" data-key="${a}-${b}" aria-label="${esc(tips[i])}"></button>`,
+              )
+              .join("")}</div>` +
+            `<div class="taxis" aria-hidden="true">${ticks.join("")}</div>` +
+            `<div class="chart-tip${pickedAt < 0 ? " hint" : ""}" aria-live="polite">${esc(pickedAt < 0 ? "Tap a stretch for its times." : tips[pickedAt])}</div>` +
+            legend([
+              ["c-asleep", "Asleep"],
+              ["c-awake", "Awake (no sleep logged)"],
+              ...(s.untracked ? [["c-na", "Not tracked"]] : []),
+            ]) +
+            `</div>`
+          );
+        }
+
+        const SECTION_SUMMARY = {
+          sleep(ctx) {
+            if (!ctx.ready) return insights.error ? "Past 24 hours only" : "Loading…";
+            const full = ctx.dayStats().filter((d) => d.full);
+            return full.length
+              ? `Avg ${duration(Math.round(mean(full.map((d) => d.sleep.asleep))))} asleep a day`
+              : "No full days tracked yet";
+          },
+          weight(ctx) {
+            const v = weightView(ctx.baby),
+              last = v.rows[v.rows.length - 1];
+            if (v.state === "loading") return "Loading…";
+            return last
+              ? `${fmtWeight(last.oz)} · ${fmtDayShort(last.on)}`
+              : "No weight recorded yet";
+          },
+          feed: (ctx) => `${plural(ctx.feeds.length, "feed")} in the past 24 hours`,
+          diaper: (ctx) => `${plural(ctx.diapers.length, "change")} in the past 24 hours`,
+          med: (ctx) =>
+            ctx.meds.length
+              ? `${plural(ctx.meds.length, "dose")} in the past 24 hours`
+              : "No doses in the past 24 hours",
+        };
+
+        const SECTION_BODY = {
+          sleep(ctx) {
+            let html = subHead("Sleep sessions", ctx.rangeText);
+            if (!ctx.ready) html += waitingNote();
+            else {
+              const first = ctx.days[0].from,
+                end = ctx.days[ctx.days.length - 1].to,
+                done = ctx.sessions.filter((x) => x.s >= first && x.s < end && !x.open),
+                lengths = done.map((x) => x.e - x.s),
+                gaps = [];
+              for (let i = 1; i < ctx.sessions.length; i++) {
+                const a = ctx.sessions[i - 1],
+                  b = ctx.sessions[i];
+                if (a.e >= first && b.s < end) gaps.push(b.s - a.e);
+              }
+              const days = ctx.dayStats(),
+                full = days.filter((d) => d.full),
+                avgDay = full.length ? Math.round(mean(full.map((d) => d.sleep.asleep))) : null;
+              html +=
+                statsGrid(
+                stat("Sleep sessions", String(done.length)),
+                stat("Average session", lengths.length ? duration(Math.round(mean(lengths))) : "—"),
+                stat("Longest session", lengths.length ? duration(Math.max(...lengths)) : "—"),
+                stat("Shortest session", lengths.length ? duration(Math.min(...lengths)) : "—"),
+                stat("Average sleep per day", dur(avgDay), full.length ? `over ${plural(full.length, "full day")}` : "no full days yet"),
+                stat("Average time awake between sleeps", gaps.length ? duration(Math.round(mean(gaps))) : "—"),
+              );
+            }
+            html += sleepTimeline(ctx);
+            html += subHead("Sleep by day", ctx.rangeText);
+            if (!ctx.ready) return html + waitingNote();
+            const days = ctx.dayStats(),
+              full = days.filter((d) => d.full);
+            if (!days.some((d) => d.tracked))
+              return html + `<div class="empty-note">Nothing was logged in these days yet.</div>`;
+            const avg = full.length ? Math.round(mean(full.map((d) => d.sleep.asleep))) : null;
+            return (
+              html +
+              barChart(
+                "sleepDays",
+                "Sleep by day",
+                days.map((d) => ({
+                  key: d.key,
+                  label: d.label,
+                  tip: d.tracked
+                    ? `${d.name} · ${duration(d.sleep.asleep)} asleep · ${duration(d.sleep.awake)} awake${d.sleep.untracked ? ` · ${duration(d.sleep.untracked)} not tracked` : ""}`
+                    : `${d.name} · not tracked yet`,
+                  parts: d.tracked
+                    ? [
+                        ["c-asleep", d.sleep.asleep],
+                        ["c-awake", d.sleep.awake],
+                        ["c-na", d.sleep.untracked],
+                      ]
+                    : [],
+                })),
+                1440,
+                [0, 6, 12, 18, 24].map((h) => ({ v: h * 60, label: `${h}h` })),
+                {
+                  ref: avg == null ? null : { v: avg, label: `Average asleep ${duration(avg)}` },
+                  legend: [
+                    ["c-asleep", "Asleep"],
+                    ["c-awake", "Awake (no sleep logged)"],
+                    ...(days.some((d) => d.tracked && d.sleep.untracked) ? [["c-na", "Not tracked"]] : []),
+                  ],
+                },
+              )
+            );
+          },
+
+          weight(ctx) {
+            const baby = ctx.baby,
+              v = weightView(baby),
+              rows = v.rows;
+            if (v.state === "loading") return `<div class="empty-note">Loading weight history…</div>`;
+            let html = "";
+            if (v.state === "missing")
+              html += `<div class="empty-note">Weight history needs a one-time database update before more weigh-ins can be added: run db/weight_history.sql in Supabase.</div>`;
+            if (v.state === "stale")
+              html += `<div class="empty-note">Showing the weights last saved on this phone. Reconnect to see the latest.</div>`;
+            const record = `<button class="primary" type="button" id="recordWeight">Record Weight</button>`;
+            if (!rows.length)
+              return (
+                html +
+                `<div class="empty-note">No weight recorded yet. Add ${esc(baby.name || "the baby")}'s first weigh-in to start the growth chart.</div>` +
+                record
+              );
+            const last = rows[rows.length - 1],
+              prev = rows[rows.length - 2] || null,
+              dob = baby.date_of_birth ? String(baby.date_of_birth).slice(0, 10) : "",
+              birth = dob ? rows.find((r) => r.on === dob) || null : null,
+              gapDays = prev ? daysBetween(prev.on, last.on) : 0,
+              sinceDays = daysBetween(last.on, localDay());
+            const perDay =
+              prev && gapDays > 0 ? Math.round(((last.oz - prev.oz) / gapDays) * 10) / 10 : null;
+            html +=
+              statsGrid(
+              stat("Latest weight", fmtWeight(last.oz), `${fmtDayShort(last.on)} · ${daysAgoText(last.on)}`),
+              stat(
+                "Birth weight",
+                birth ? fmtWeight(birth.oz) : "Not recorded",
+                birth ? fmtDayShort(birth.on) : dob ? "Add a weigh-in dated on the birthday" : "Set the birthday in Settings first",
+              ),
+              stat(
+                "Change since birth",
+                birth && birth !== last ? fmtWeightChange(last.oz - birth.oz) : "—",
+                birth && birth !== last ? `over ${plural(daysBetween(birth.on, last.on), "day")}` : "",
+              ),
+              stat(
+                "Change since previous",
+                prev ? fmtWeightChange(last.oz - prev.oz) : "—",
+                prev ? `since ${fmtDayShort(prev.on)}` : "needs two weigh-ins",
+              ),
+              stat(
+                "Average change per day",
+                perDay == null ? "—" : Math.abs(perDay) < 0.05 ? "No change" : `${perDay > 0 ? "+" : "−"}${Math.abs(perDay)} oz`,
+                perDay == null ? (prev ? "both on the same day" : "needs two weigh-ins") : `${fmtDayShort(prev.on)} to ${fmtDayShort(last.on)}`,
+              ),
+              stat("Days since last weigh-in", sinceDays <= 0 ? "Today" : String(sinceDays), sinceDays > 0 ? fmtDayShort(last.on) : ""),
+              ) +
+              record;
+
+            html += subHead("Growth", rows.length > 1 ? `${fmtDayShort(rows[0].on)} – ${fmtDayShort(last.on)}` : "");
+            if (rows.length < 2)
+              html += `<div class="empty-note">One weigh-in so far. Add another to see the growth line.</div>`;
+            else {
+              const ozs = rows.map((r) => r.oz),
+                lowest = Math.min(...ozs),
+                spread = Math.max(...ozs) - lowest || 16,
+                lo = lowest - spread * 0.18,
+                hi = Math.max(...ozs) + spread * 0.18,
+                step = [1, 2, 4, 8, 16, 32, 48, 80, 160, 320].find((s) => (hi - lo) / s <= 4) || 320,
+                totalDays = Math.max(1, daysBetween(rows[0].on, last.on)),
+                X = (r) => 3 + 94 * (daysBetween(rows[0].on, r.on) / totalDays),
+                Y = (oz) => ((oz - lo) / (hi - lo)) * 100;
+              let grid = "";
+              for (let t = Math.ceil(lo / step) * step; t <= hi; t += step)
+                grid += `<div class="gl" style="bottom:${Y(t).toFixed(2)}%"><span>${esc(fmtWeight(t))}</span></div>`;
+              const tipOf = (r, i) =>
+                `${fmtDayShort(r.on)} · ${fmtWeight(r.oz)}${i ? ` · ${fmtWeightChange(r.oz - rows[i - 1].oz)} since ${fmtDayShort(rows[i - 1].on)}` : ""}`;
+              const key = (r, i) => r.id || `row${i}`;
+              let at = rows.findIndex((r, i) => key(r, i) === insights.picked.weight);
+              if (at < 0) at = rows.length - 1;
+              html +=
+                `<div class="chart" role="group" aria-label="Weight over time"><div class="plot wplot">${grid}` +
+                `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${rows.map((r) => `${X(r).toFixed(2)},${(100 - Y(r.oz)).toFixed(2)}`).join(" ")}" /></svg>` +
+                rows
+                  .map(
+                    (r, i) =>
+                      `<button type="button" class="pt${i === at ? " sel" : ""}" style="left:${X(r).toFixed(2)}%;bottom:${Y(r.oz).toFixed(2)}%" data-chart="weight" data-key="${esc(key(r, i))}" aria-label="${esc(tipOf(r, i))}"></button>`,
+                  )
+                  .join("") +
+                `</div><div class="waxis" aria-hidden="true"><span>${esc(fmtDayShort(rows[0].on))}</span><span>${esc(fmtDayShort(last.on))}</span></div>` +
+                `<div class="chart-tip" aria-live="polite">${esc(tipOf(rows[at], at))}</div>` +
+                `<p class="fine">Each dot is a weigh-in. The line only joins them; nothing in between is measured.</p></div>`;
+            }
+
+            html += subHead("Weigh-ins", plural(rows.length, "entry", "entries"));
+            html +=
+              `<div class="recs">` +
+              rows
+                .map((r, i) => {
+                  const change = i ? fmtWeightChange(r.oz - rows[i - 1].oz) : "First entry",
+                    inner = `<b>${esc(fmtWeight(r.oz))}</b><span class="r">${esc(change)}</span><span>${esc(fmtDayShort(r.on))}${r === birth ? " · birth weight" : ""}${r.by ? ` · ${esc(r.by)}` : ""}</span><span class="r">${r.id ? "Correct ›" : ""}</span>`;
+                  return r.id
+                    ? `<button type="button" class="rec" data-weight-id="${esc(r.id)}">${inner}</button>`
+                    : `<div class="rec">${inner}</div>`;
+                })
+                .reverse()
+                .join("") +
+              `</div>`;
+            return html;
+          },
+
+          feed(ctx) {
+            const c = feedCounts(ctx.feeds),
+              gaps = [];
+            for (let i = 1; i < ctx.feeds.length; i++)
+              gaps.push(minutesBetween(ctx.feeds[i - 1].startTime, ctx.feeds[i].startTime));
+            const lastFeed = ctx.latest("Feed");
+            let html =
+              subHead("Past 24 hours", `since ${stamp(ctx.w24.from)}`) +
+              statsGrid(
+              stat("Feeds", String(c.total)),
+              stat("Breast milk feeds", String(c.breast)),
+              stat("Bottles", String(c.bottle)),
+              (c.meal ? stat("Meals", String(c.meal)) : ""),
+              stat("Bottle volume", c.bottle ? displayMilk(c.oz) : "None recorded"),
+              stat("Average time between feeds", gaps.length ? duration(Math.round(mean(gaps))) : "—", gaps.length ? "" : "needs two feeds"),
+              stat(
+                "Last feed",
+                lastFeed ? ago(lastFeed.startTime) : "None yet",
+                lastFeed ? `${feedName(lastFeed)} · ${eventTime(lastFeed.startTime)}` : "",
+              ),
+              );
+            html += subHead("Feeds by day", ctx.rangeText);
+            if (!ctx.ready) return html + waitingNote();
+            const days = ctx.dayStats(),
+              most = Math.max(0, ...days.map((d) => d.feeds.total));
+            if (!most) return html + `<div class="empty-note">No feeds were logged in these days.</div>`;
+            const scale = niceScale(most),
+              any = (k) => days.some((d) => d.feeds[k]);
+            html += barChart(
+              "feedDays",
+              "Feeds by day",
+              days.map((d) => ({
+                key: d.key,
+                label: d.label,
+                tip: d.tracked
+                  ? `${d.name} · ${plural(d.feeds.total, "feed")}${d.feeds.total ? ` · ${[d.feeds.breast && `${d.feeds.breast} breast milk`, d.feeds.bottle && `${plural(d.feeds.bottle, "bottle")} (${displayMilk(d.feeds.oz)})`, d.feeds.meal && plural(d.feeds.meal, "meal")].filter(Boolean).join(", ")}` : ""}`
+                  : `${d.name} · not tracked yet`,
+                parts: [
+                  ["c-breast", d.feeds.breast],
+                  ["c-bottle", d.feeds.bottle],
+                  ["c-meal", d.feeds.meal],
+                ],
+              })),
+              scale.max,
+              scale.ticks.map((t) => ({ v: t, label: String(t) })),
+              {
+                legend: [
+                  ...(any("breast") ? [["c-breast", "Breast milk"]] : []),
+                  ...(any("bottle") ? [["c-bottle", "Bottle"]] : []),
+                  ...(any("meal") ? [["c-meal", "Meal"]] : []),
+                ],
+              },
+            );
+            const mL = (localStorage.getItem(LS.milk) || "oz") === "mL",
+              vol = (oz) => (mL ? Math.round(oz * 29.5735) : Math.round(oz * 100) / 100),
+              mostVol = Math.max(0, ...days.map((d) => vol(d.feeds.oz)));
+            html += subHead("Bottle volume by day", `${mL ? "mL" : "oz"} · ${ctx.rangeText}`);
+            if (!mostVol)
+              html += `<div class="empty-note">No bottle volume was recorded in these days.</div>`;
+            else {
+              const vs = niceScale(mostVol);
+              html += barChart(
+                "bottleDays",
+                "Bottle volume by day",
+                days.map((d) => ({
+                  key: d.key,
+                  label: d.label,
+                  tip: d.tracked
+                    ? `${d.name} · ${d.feeds.bottle ? `${displayMilk(d.feeds.oz)} in ${plural(d.feeds.bottle, "bottle")}` : "no bottles"}`
+                    : `${d.name} · not tracked yet`,
+                  parts: [["c-bottle", vol(d.feeds.oz)]],
+                })),
+                vs.max,
+                vs.ticks.map((t) => ({ v: t, label: String(t) })),
+              );
+            }
+            if (any("breast"))
+              html += `<p class="fine">Breast milk feeds have no volume recorded, so none is estimated or added to the bottle totals.</p>`;
+            return html;
+          },
+
+          diaper(ctx) {
+            const c = diaperCounts(ctx.diapers),
+              last = ctx.latest("Diaper");
+            let html =
+              subHead("Past 24 hours", `since ${stamp(ctx.w24.from)}`) +
+              statsGrid(
+              stat("Diaper changes", String(c.total)),
+              stat("Wet only", String(c.wet)),
+              stat("Dirty only", String(c.dirty)),
+              stat("Wet and dirty", String(c.both)),
+              stat(
+                "Last change",
+                last ? ago(last.startTime) : "None yet",
+                last ? `${last.details === "Both" ? "Wet and dirty" : last.details || "Diaper"} · ${eventTime(last.startTime)}` : "",
+              ),
+              );
+            html += subHead("Changes by day", ctx.rangeText);
+            if (!ctx.ready) return html + waitingNote();
+            const days = ctx.dayStats(),
+              most = Math.max(0, ...days.map((d) => d.diapers.total));
+            if (!most)
+              return html + `<div class="empty-note">No diaper changes were logged in these days.</div>`;
+            const scale = niceScale(most);
+            return (
+              html +
+              barChart(
+                "diaperDays",
+                "Diaper changes by day",
+                days.map((d) => ({
+                  key: d.key,
+                  label: d.label,
+                  tip: d.tracked
+                    ? `${d.name} · ${plural(d.diapers.total, "change")}${d.diapers.total ? ` · ${d.diapers.wet} wet, ${d.diapers.dirty} dirty, ${d.diapers.both} both` : ""}`
+                    : `${d.name} · not tracked yet`,
+                  parts: [
+                    ["c-wet", d.diapers.wet],
+                    ["c-dirty", d.diapers.dirty],
+                    ["c-both", d.diapers.both],
+                  ],
+                })),
+                scale.max,
+                scale.ticks.map((t) => ({ v: t, label: String(t) })),
+                {
+                  legend: [
+                    ["c-wet", "Wet only"],
+                    ["c-dirty", "Dirty only"],
+                    ["c-both", "Wet and dirty"],
+                  ],
+                },
+              ) +
+              `<p class="fine">A wet and dirty diaper is one change, counted once.</p>`
+            );
+          },
+
+          med(ctx) {
+            const last = ctx.latest("Medicine"),
+              dose = (e) => `${e.medicine || "Medicine"} · ${e.amount} ${e.unit}`;
+            let html =
+              subHead("Past 24 hours", `since ${stamp(ctx.w24.from)}`) +
+              statsGrid(
+              stat("Doses given", String(ctx.meds.length)),
+              stat("Medicines", String(new Set(ctx.meds.map((e) => e.medicine || "Medicine")).size)),
+              stat(
+                "Most recent dose",
+                last ? ago(last.startTime) : "None recorded",
+                last ? `${dose(last)} · ${eventTime(last.startTime)}` : "",
+              ),
+              );
+            const since = `since ${fmtDay(ctx.days[0].day)}`;
+            html += subHead("By medicine", since);
+            if (!ctx.ready) return html + waitingNote();
+            const given = pointsIn(ctx.events, "Medicine", { from: ctx.days[0].from, to: nowMinute(), rolling: true }).reverse();
+            if (!given.length)
+              return html + `<div class="empty-note">No medicine was recorded ${esc(since)}.</div>`;
+            const byName = new Map();
+            for (const e of given) {
+              const name = e.medicine || "Medicine",
+                row = byName.get(name) || { n: 0, last: e };
+              row.n++;
+              byName.set(name, row);
+            }
+            html +=
+              `<div class="recs">` +
+              [...byName]
+                .map(
+                  ([name, row]) =>
+                    `<div class="rec"><b>${esc(name)}</b><span class="r">${esc(plural(row.n, "dose"))}</span><span>Last given ${esc(eventTime(row.last.startTime))}</span><span></span></div>`,
+                )
+                .join("") +
+              `</div>`;
+            html += subHead("Doses given", `${plural(given.length, "dose")} ${since}`);
+            html +=
+              `<div class="recs">` +
+              given
+                .slice(0, 60)
+                .map(
+                  (e) =>
+                    `<button type="button" class="rec" data-event-id="${esc(e.id)}"><b>${esc(dose(e))}</b><span class="r">${esc(dateShort(e.startTime))}</span><span>${esc(e.recordedBy || "")}</span><span class="r">${esc(clock(e.startTime))}</span></button>`,
+                )
+                .join("") +
+              `</div>` +
+              (given.length > 60 ? `<p class="fine">Showing the newest 60. All history has the rest.</p>` : "");
+            return html;
+          },
+        };
+
+        function renderInsights() {
+          if (!insights.open) return;
+          const baby = currentBaby(),
+            events = insightEvents(),
+            sessions = sleepSessions(events),
+            tracked = trackedFromMinute(events),
+            w24 = last24Window(),
+            today = dayStart(),
+            yday = dayWindow(dayStart(today, -1)),
+            days = [];
+          for (let i = insights.days; i >= 1; i--) days.push(dayWindow(dayStart(today, -i)));
+          const ctx = {
+            baby,
+            events,
+            sessions,
+            tracked,
+            w24,
+            yday,
+            days,
+            ready: insights.ready && insights.babyId === baby.id,
+            s24: sleepIn(sessions, w24, tracked),
+            sY: sleepIn(sessions, yday, tracked),
+            feeds: pointsIn(events, "Feed", w24),
+            diapers: pointsIn(events, "Diaper", w24),
+            meds: pointsIn(events, "Medicine", w24),
+            rangeText: `${fmtDay(days[0].day)} – ${fmtDay(days[days.length - 1].day)}`,
+            // The newest entry of one kind that is not dated in the future.
+            latest(type) {
+              const now = Date.now();
+              let best = null;
+              for (const e of events) {
+                const at = new Date(e.startTime).getTime();
+                if (e.type === type && at <= now && (!best || at > new Date(best.startTime).getTime()))
+                  best = e;
+              }
+              return best;
+            },
+            // Per-day figures for the trend charts, worked out once per refresh.
+            dayStats() {
+              if (this.stats) return this.stats;
+              const every = days.length > 14 ? 5 : 1;
+              this.stats = days.map((win, i) => ({
+                key: localDay(win.day),
+                name: fmtDayName(win.day),
+                label:
+                  (days.length - 1 - i) % every
+                    ? ""
+                    : days.length <= 7
+                      ? win.day.toLocaleDateString([], { weekday: "short" })
+                      : String(win.day.getDate()),
+                tracked: tracked < Math.min(win.to, nowMinute()),
+                full: tracked <= win.from,
+                sleep: sleepIn(sessions, win, tracked),
+                feeds: feedCounts(pointsIn(events, "Feed", win)),
+                diapers: diaperCounts(pointsIn(events, "Diaper", win)),
+              }));
+              return this.stats;
+            },
+          };
+          $("insightsTitle").textContent = `${baby.name || "Baby"}'s Insights`;
+          $("insightsBabies").classList.toggle("hidden", state.babies.length < 2);
+          setHtml(
+            "insightsBabies",
+            state.babies
+              .map(
+                (b) =>
+                  `<button type="button" class="baby-tab ${b.id === state.selectedBabyId ? "selected" : ""}" data-baby="${esc(b.id)}">${esc(b.name)}</button>`,
+              )
+              .join(""),
+          );
+          setHtml(
+            "insGlance",
+            `<div class="ins-card-title">Sleep at a glance</div>` +
+              sleepBlock("Past 24 hours", "Rolling", `${stamp(ctx.s24.from)} – ${stamp(ctx.s24.to)}`, ctx.s24) +
+              sleepBlock(
+                "Yesterday",
+                "Calendar day",
+                new Date(yday.day).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" }),
+                ctx.sY,
+              ) +
+              `<p class="fine">Awake means no sleep was logged for that time. It is not checked any other way.</p>`,
+          );
+          const metric = (key, type, n, label) =>
+            `<button type="button" class="metric" data-open-acc="${key}" aria-label="${n} ${label.toLowerCase()} in the past 24 hours. Show details."><span class="metric-top">${ico(type)}<strong>${n}</strong></span><span class="metric-label">${label}</span><small>Past 24 hours</small></button>`;
+          setHtml(
+            "insMetrics",
+            metric("feed", "Feed", ctx.feeds.length, "Feeds") +
+              metric("diaper", "Diaper", ctx.diapers.length, "Diaper changes") +
+              metric("med", "Medicine", ctx.meds.length, "Medication doses"),
+          );
+          $("insRangeLabel").textContent = `${ctx.rangeText} · ${insights.days} full days`;
+          document
+            .querySelectorAll("#insRange button")
+            .forEach((b) => b.classList.toggle("selected", Number(b.dataset.range) === insights.days));
+          for (const [key] of SECTIONS) {
+            $(`accSum-${key}`).textContent = SECTION_SUMMARY[key](ctx);
+            if (insights.openSections[key]) setHtml(`accBody-${key}`, SECTION_BODY[key](ctx));
+          }
+          setHtml(
+            "insStatus",
+            insights.error
+              ? `${esc(insights.error)} The past 24 hours and yesterday are still shown. <button type="button" class="history-link" data-retry>Try again</button>`
+              : insights.loading && !ctx.ready
+                ? `Loading the last ${INSIGHT_DAYS} days…`
+                : "Trends use full calendar days, midnight to midnight, and leave out today.",
+          );
+        }
+
+        // Build the five sections once; renderInsights() only fills them in.
+        $("insSections").innerHTML = SECTIONS.map(
+          ([key, type, title]) =>
+            `<section class="acc" data-section="${key}"><button type="button" class="acc-head" data-acc="${key}" aria-expanded="false" aria-controls="accPanel-${key}">${ico(type)}<span class="acc-text"><span class="acc-title">${title}</span><span class="acc-sum" id="accSum-${key}"></span></span><svg class="acc-chev" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg></button><div class="acc-panel" id="accPanel-${key}"><div class="acc-wrap"><div class="acc-body" id="accBody-${key}"></div></div></div></section>`,
+        ).join("");
+        $("insightsLink").onclick = openInsights;
+        $("insightsBack").onclick = closeInsights;
+        function insightsPick(ev) {
+          const el = ev.target.closest("[data-chart]");
+          if (!el || insights.picked[el.dataset.chart] === el.dataset.key) return false;
+          insights.picked[el.dataset.chart] = el.dataset.key;
+          renderInsights();
+          return true;
+        }
+        $("insightsPage").addEventListener("click", (ev) => {
+          const hit = (sel) => ev.target.closest(sel);
+          let el;
+          if ((el = hit("[data-baby]"))) return selectBaby(el.dataset.baby);
+          if ((el = hit("[data-range]"))) {
+            insights.days = Number(el.dataset.range);
+            try {
+              localStorage.setItem(LS.insightsRange, String(insights.days));
+            } catch (_) {}
+            return renderInsights();
+          }
+          if ((el = hit("[data-acc]"))) return toggleSection(el.dataset.acc);
+          if ((el = hit("[data-open-acc]"))) {
+            const section = toggleSection(el.dataset.openAcc, true);
+            return setTimeout(
+              () => section.scrollIntoView({ behavior: "smooth", block: "start" }),
+              60,
+            );
+          }
+          if ((el = hit("[data-tl]"))) {
+            insights.timeline = el.dataset.tl;
+            delete insights.picked.tl;
+            return renderInsights();
+          }
+          if (hit("[data-retry]")) return loadInsights();
+          if (hit("#recordWeight")) return openWeightSheet(null);
+          if ((el = hit("[data-weight-id]"))) return openWeightSheet(el.dataset.weightId);
+          if ((el = hit("[data-event-id]"))) {
+            const e = findEvent(el.dataset.eventId);
+            return e && openEventOrSleep(e);
+          }
+          insightsPick(ev);
+        });
+        if (window.matchMedia && window.matchMedia("(hover: hover)").matches)
+          $("insightsPage").addEventListener("mouseover", insightsPick);
+        document.addEventListener("keydown", (ev) => {
+          if (ev.key === "Escape" && insights.open && !document.querySelector(".backdrop.open"))
+            closeInsights();
+        });
+
+        // ---- Weight: one entry per weigh-in, held as a whole number of ounces ------
         function localDay(d = new Date()) {
           return localInput(d).slice(0, 10);
         }
-        function babyWeight(b = currentBaby()) {
-          if (!b || (b.weight_lb == null && b.weight_oz == null)) return null;
-          return {
-            lb: Number(b.weight_lb) || 0,
-            oz: Number(b.weight_oz) || 0,
-            on: b.weighed_on ? String(b.weighed_on).slice(0, 10) : "",
-          };
+        function parseDay(s) {
+          const [y, m, d] = String(s).split("-").map(Number);
+          return new Date(y, m - 1, d);
         }
-        function weightText(w) {
-          return `${w.lb} lb ${Number(w.oz.toFixed(1))} oz`;
-        }
-        function weighedText(day) {
-          const [y, m, d] = day.split("-").map(Number),
-            when = new Date(y, m - 1, d),
-            today = new Date();
-          today.setHours(0, 0, 0, 0);
-          const days = Math.round((today - when) / 86400000),
-            date = when.toLocaleDateString([], {
-              month: "short",
-              day: "numeric",
-              ...(y !== today.getFullYear() ? { year: "numeric" } : {}),
-            });
-          if (days > 60) return date;
-          return `${date} · ${days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`}`;
-        }
-        function renderWeight() {
-          const w = babyWeight();
-          $("weightValue").textContent = w ? weightText(w) : "Not recorded yet";
-          $("weightWhen").textContent = w && w.on ? `Weighed ${weighedText(w.on)}` : "";
-          $("weightOpen").textContent = w ? "Update" : "Add";
-        }
-        $("weightOpen").onclick = () => {
-          if (!state.member) {
-            closeModal("historyModal");
-            return openModal("setupModal");
+        const daysBetween = (a, b) => Math.round((parseDay(b) - parseDay(a)) / 86400000);
+        function fmtWeight(oz) {
+          let lb = Math.floor(oz / 16),
+            rest = Math.round((oz - lb * 16) * 10) / 10;
+          if (rest >= 16) {
+            lb++;
+            rest = 0;
           }
+          return `${lb} lb ${rest} oz`;
+        }
+        function fmtWeightChange(oz) {
+          const size = Math.abs(oz);
+          if (size < 0.05) return "No change";
+          return `${oz > 0 ? "+" : "−"}${size >= 16 ? fmtWeight(size) : `${Math.round(size * 10) / 10} oz`}`;
+        }
+        function fmtDayShort(day) {
+          const d = parseDay(day);
+          return d.toLocaleDateString([], {
+            month: "short",
+            day: "numeric",
+            ...(d.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}),
+          });
+        }
+        function daysAgoText(day) {
+          const n = daysBetween(day, localDay());
+          return n <= 0 ? "today" : n === 1 ? "yesterday" : `${n} days ago`;
+        }
+        // The weigh-ins to show for one baby, oldest first, and how sure we are of them.
+        function weightView(baby = currentBaby()) {
+          const status = insights.babyId === baby.id ? insights.weightsState : "idle";
+          if (status === "ok") return { state: "ok", rows: insights.weights };
+          // Before the weight history table exists: the one weight saved on the baby.
+          const oz = (Number(baby.weight_lb) || 0) * 16 + (Number(baby.weight_oz) || 0),
+            single =
+              oz > 0 && baby.weighed_on
+                ? [{ id: null, on: String(baby.weighed_on).slice(0, 10), oz, by: "" }]
+                : [];
+          if (status === "missing") return { state: "missing", rows: single };
+          // Still loading, or the load failed: fall back to what this phone last saw.
+          const waiting = insights.loading || (status === "idle" && !insights.error);
+          let saved = null;
+          try {
+            saved = (JSON.parse(localStorage.getItem(LS.weights) || "{}") || {})[baby.id];
+          } catch (_) {}
+          if (Array.isArray(saved)) return { state: waiting ? "ok" : "stale", rows: saved };
+          return waiting ? { state: "loading", rows: [] } : { state: "stale", rows: single };
+        }
+        let editingWeight = null;
+        function weightSheetNote() {
           const b = currentBaby(),
-            w = babyWeight(b);
-          $("weightTitle").textContent = `${b.name || "Baby"}'s weight`;
-          $("weightNote").textContent = w
-            ? `Last weigh-in: ${weightText(w)}${w.on ? ` on ${weighedText(w.on)}` : ""}. Saving replaces it.`
-            : "Enter the weight from the most recent weigh-in.";
-          $("weightLb").value = w ? String(w.lb) : "";
-          $("weightOz").value = w ? String(w.oz) : "";
-          $("weightDate").value = localDay();
+            rows = weightView(b).rows,
+            last = rows[rows.length - 1],
+            dob = b.date_of_birth ? String(b.date_of_birth).slice(0, 10) : "";
+          $("weightNote").textContent =
+            (editingWeight
+              ? "Fix the weight or the date of this entry."
+              : last
+                ? `Last weigh-in: ${fmtWeight(last.oz)} on ${fmtDayShort(last.on)}. This adds a new entry and keeps the earlier ones.`
+                : "Enter the weight from the most recent weigh-in.") +
+            (dob && $("weightDate").value === dob
+              ? " This date is the birthday, so it will show as the birth weight."
+              : "");
+        }
+        function openWeightSheet(id) {
+          if (!state.member) return openModal("setupModal");
+          const b = currentBaby(),
+            v = weightView(b);
+          if (v.state === "missing")
+            return showToast(
+              "Weight history is not set up yet. Run db/weight_history.sql in Supabase first.",
+              true,
+            );
+          editingWeight = id ? v.rows.find((r) => r.id === id) || null : null;
+          if (id && !editingWeight) return;
+          $("weightTitle").textContent = editingWeight
+            ? "Correct weight"
+            : `Record ${b.name || "baby"}'s weight`;
+          $("weightLb").value = editingWeight ? String(Math.floor(editingWeight.oz / 16)) : "";
+          $("weightOz").value = editingWeight
+            ? String(Math.round((editingWeight.oz - Math.floor(editingWeight.oz / 16) * 16) * 10) / 10)
+            : "";
+          $("weightDate").value = editingWeight ? editingWeight.on : localDay();
           $("weightDate").max = localDay();
           $("weightDate").min = b.date_of_birth || "";
+          $("saveWeight").textContent = editingWeight ? "Save Correction" : "Save Weight";
+          $("deleteWeight").classList.toggle("hidden", !editingWeight);
+          weightSheetNote();
           openModal("weightModal");
-        };
+        }
+        $("weightDate").addEventListener("input", weightSheetNote);
+        async function reloadWeights() {
+          const babyId = state.selectedBabyId,
+            w = await fetchWeights(babyId);
+          if (babyId !== state.selectedBabyId) return;
+          if (insights.babyId !== babyId) insights.babyId = babyId;
+          insights.weights = w.rows;
+          insights.weightsState = w.state;
+          renderInsights();
+        }
+        function weightError(e) {
+          const text = String(e?.message || ""),
+            code = String(e?.code || "");
+          return code === "PGRST205" || code === "42P01" || /could not find the table|does not exist/i.test(text)
+            ? "Weight history is not set up yet. Run db/weight_history.sql in Supabase first."
+            : text || "Could not save the weight.";
+        }
         $("saveWeight").onclick = async () => {
           const lbRaw = $("weightLb").value.trim(),
             ozRaw = $("weightOz").value.trim(),
@@ -2563,40 +3764,143 @@
             );
           if (!navigator.onLine)
             return showToast("You are offline. Connect to save the weight.", true);
-          const weight = { weight_lb: lb, weight_oz: oz, weighed_on: day };
+          const total = Math.round((lb * 16 + oz) * 10) / 10,
+            entry = { weighed_on: day, weight_oz: total };
           $("saveWeight").disabled = true;
           try {
-            const { data, error } = await db
-              .from("babies")
-              .update(weight)
-              .eq("family_id", state.familyId)
-              .eq("id", state.selectedBabyId)
-              .select("id");
+            const { data, error } = editingWeight
+              ? await db
+                  .from("weights")
+                  .update(entry)
+                  .eq("family_id", state.familyId)
+                  .eq("id", editingWeight.id)
+                  .select("id")
+              : await db
+                  .from("weights")
+                  .insert({
+                    id: makeId(),
+                    family_id: state.familyId,
+                    baby_id: state.selectedBabyId,
+                    ...entry,
+                    recorded_by: state.member.display_name,
+                    recorded_by_user_id: state.user.id,
+                  })
+                  .select("id");
             if (error) throw error;
             if (Array.isArray(data) && !data.length)
               throw new Error(
                 "The weight was not saved. This login may not be allowed to change it.",
               );
-            Object.assign(b, weight);
-            saveCache();
-            render();
+            const corrected = !!editingWeight;
             closeModal("weightModal");
-            showToast(`Weight saved · ${weightText(babyWeight(b))}`);
+            await reloadWeights();
+            showToast(`${corrected ? "Weight corrected" : "Weight saved"} · ${fmtWeight(total)}`);
           } catch (e) {
-            const text = String(e?.message || ""),
-              missing =
-                String(e?.code || "") === "PGRST204" ||
-                /weight_lb|weight_oz|weighed_on/.test(text);
-            showToast(
-              missing
-                ? "Weight cannot be saved yet. The database needs its weight columns added first."
-                : text || "Could not save the weight.",
-              true,
-            );
+            showToast(weightError(e), true);
           } finally {
             $("saveWeight").disabled = false;
           }
         };
+        $("deleteWeight").onclick = async () => {
+          if (!editingWeight) return;
+          const row = editingWeight;
+          if (!confirm(`Delete the ${fmtWeight(row.oz)} weigh-in from ${fmtDayShort(row.on)}?`)) return;
+          if (!navigator.onLine)
+            return showToast("You are offline. Connect to delete the entry.", true);
+          try {
+            const { error } = await db
+              .from("weights")
+              .delete()
+              .eq("family_id", state.familyId)
+              .eq("id", row.id);
+            if (error) throw error;
+            closeModal("weightModal");
+            await reloadWeights();
+            showToast("Weigh-in deleted");
+          } catch (e) {
+            showToast(weightError(e), true);
+          }
+        };
+
+        // ---- All history: a date range, for entries older than the recent ones ----
+        const historyRange = {
+          from: "",
+          to: "",
+          events: null,
+          loading: false,
+          error: "",
+          capped: false,
+          token: 0,
+        };
+        function historyRangeActive() {
+          return !!(historyRange.from || historyRange.to);
+        }
+        async function loadHistoryRange() {
+          if (!historyRangeActive() || !state.familyId) return;
+          const token = ++historyRange.token;
+          historyRange.loading = true;
+          historyRange.error = "";
+          renderHistory();
+          try {
+            let q = db
+              .from("events")
+              .select("*")
+              .eq("family_id", state.familyId)
+              .eq("baby_id", state.selectedBabyId);
+            if (historyRange.from)
+              q = q.gte("start_time", parseDay(historyRange.from).toISOString());
+            if (historyRange.to)
+              q = q.lt("start_time", dayStart(parseDay(historyRange.to), 1).toISOString());
+            const { data, error } = await q
+              .order("start_time", { ascending: false })
+              .limit(1000);
+            if (error) throw error;
+            if (token !== historyRange.token) return;
+            historyRange.events = (data || []).map(normalizeEvent);
+            historyRange.capped = historyRange.events.length >= 1000;
+          } catch (e) {
+            console.error(e);
+            if (token !== historyRange.token) return;
+            historyRange.events = [];
+            historyRange.error = navigator.onLine
+              ? "Those dates could not be loaded."
+              : "You are offline, so older entries cannot be loaded.";
+          } finally {
+            if (token === historyRange.token) {
+              historyRange.loading = false;
+              renderHistory();
+            }
+          }
+        }
+        function setHistoryRange(from, to) {
+          if (from && to && from > to)
+            return showToast("The From date is after the To date.", true);
+          historyRange.from = from;
+          historyRange.to = to;
+          historyRange.events = null;
+          historyRange.token++;
+          historyRange.loading = false;
+          historyRange.error = "";
+          $("historyFrom").value = from;
+          $("historyTo").value = to;
+          if (historyRangeActive()) loadHistoryRange();
+          else renderHistory();
+        }
+        $("historyDatesToggle").onclick = () => {
+          const show = $("historyDatesFields").classList.toggle("hidden") === false;
+          $("historyDatesToggle").setAttribute("aria-expanded", String(show));
+          $("historyFrom").max = $("historyTo").max = localDay();
+        };
+        $("historyFrom").onchange = () =>
+          setHistoryRange($("historyFrom").value, $("historyTo").value);
+        $("historyTo").onchange = () =>
+          setHistoryRange($("historyFrom").value, $("historyTo").value);
+        $("historyDatesClear").onclick = () => {
+          $("historyDatesFields").classList.add("hidden");
+          $("historyDatesToggle").setAttribute("aria-expanded", "false");
+          setHistoryRange("", "");
+        };
+
         function renderHistory() {
           document
             .querySelectorAll(".history-filter")
@@ -2606,13 +3910,38 @@
                 (btn.dataset.historyFilter || "All") === historyFilter,
               ),
             );
-          const rows = [...state.events]
+          const ranged = historyRangeActive(),
+            day = (d) => fmtDayShort(d);
+          const rows = [...(ranged ? historyRange.events || [] : state.events)]
             .filter((e) => historyFilter === "All" || e.type === historyFilter)
             .sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
-          const emptyLabel =
-            historyFilter === "All"
+          const emptyLabel = ranged
+            ? historyRange.loading
+              ? "Loading…"
+              : historyRange.error || "Nothing was logged in these dates."
+            : historyFilter === "All"
               ? "No activity yet."
               : `No ${historyFilter === "Medicine" ? "medicine" : historyFilter.toLowerCase()} history yet.`;
+          $("historyDatesLabel").textContent = !ranged
+            ? ""
+            : historyRange.from && historyRange.to
+              ? historyRange.from === historyRange.to
+                ? day(historyRange.from)
+                : `${day(historyRange.from)} – ${day(historyRange.to)}`
+              : historyRange.from
+                ? `From ${day(historyRange.from)}`
+                : `Through ${day(historyRange.to)}`;
+          $("historyDatesToggle").textContent = ranged ? "Change dates" : "Choose dates";
+          $("historyDatesClear").classList.toggle("hidden", !ranged);
+          const note = ranged
+            ? historyRange.capped
+              ? "Showing the newest 1,000 entries in these dates."
+              : ""
+            : state.events.length >= EVENT_LIMIT
+              ? `Showing the most recent ${EVENT_LIMIT} entries. Choose dates to see older ones.`
+              : "";
+          $("historyNote").textContent = note;
+          $("historyNote").classList.toggle("hidden", !note);
           const ahead = rows.filter(isFutureEvent).length;
           $("historyFutureNote").classList.toggle("hidden", !ahead);
           $("historyFutureNote").textContent = ahead
@@ -2828,7 +4157,7 @@
           $("settingsNapEnd").value = String(b.nap_end_hour ?? 18);
           $("settingsMilk").value = localStorage.getItem(LS.milk) || "oz";
           $("connectionInfo").textContent =
-            `Version 3.6.0 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
+            `Version 3.7.0 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
           openModal("settingsModal");
         }
         $("saveSettings").onclick = async () => {
