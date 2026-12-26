@@ -11,6 +11,11 @@ window.__weights = __WEIGHTS__;
 window.__weightsTable = __WEIGHTS_TABLE__;
 window.__fail = {};  // __fail.events = true makes date-range reads of entries fail
 window.__delay = 0;
+window.__delayBy = {};  // extra milliseconds for one baby's reads, e.g. {baby2: 600}
+// Like the real database: a filter must match exactly. Asking for a baby that does not
+// exist (or for baby "undefined") returns no rows, and that empty answer comes back a
+// little late, which is when it does the most harm.
+const forBaby=(q,r)=>!('baby_id' in q.f)||r.baby_id===q.f.baby_id;
 function Q(table){ this.t=table; this.op='select'; this.f={}; this.c=[]; this.lim=null; this.rng=null; }
 Q.prototype.select=function(){return this}; Q.prototype.order=function(){return this}; Q.prototype.maybeSingle=function(){return this};
 Q.prototype.limit=function(n){this.lim=n; return this}; Q.prototype.range=function(a,b){this.rng=[a,b]; return this};
@@ -23,7 +28,7 @@ Q.prototype.delete=function(){this.op='delete'; return this};
 Q.prototype.then=function(res){
   let data=null, error=null;
   const ranged=this.c.length>0||this.rng;
-  if(this.op==='select') window.__queries.push({t:this.t,baby:this.f.baby_id||null,c:this.c.map(x=>x[1]+' '+x[2]),lim:this.lim,rng:this.rng});
+  if(this.op==='select') window.__queries.push({t:this.t,baby:'baby_id' in this.f?String(this.f.baby_id):null,c:this.c.map(x=>x[1]+' '+x[2]),lim:this.lim,rng:this.rng});
   if(this.t==='family_members') data={family_id:'fam',user_id:'u1',display_name:'Tester',role:'parent'};
   else if(this.t==='babies'){
     if(this.op==='select') data=window.__babies.map(b=>({...b}));
@@ -32,7 +37,7 @@ Q.prototype.then=function(res){
   else if(this.t==='weights'){
     if(!window.__weightsTable) error={code:'PGRST205',message:"Could not find the table 'public.weights' in the schema cache"};
     else if(window.__fail.weights) error={code:'XX000',message:'weights are down'};
-    else if(this.op==='select') data=window.__weights.filter(r=>!this.f.baby_id||r.baby_id===this.f.baby_id).sort((a,b)=>a.weighed_on<b.weighed_on?-1:a.weighed_on>b.weighed_on?1:0).map(r=>({...r}));
+    else if(this.op==='select') data=window.__weights.filter(r=>forBaby(this,r)).sort((a,b)=>a.weighed_on<b.weighed_on?-1:a.weighed_on>b.weighed_on?1:0).map(r=>({...r}));
     else { window.__writes.push({op:this.op,t:'weights',p:this.p,id:this.f.id});
       if(this.op==='insert'){ window.__weights.push({created_at:new Date().toISOString(),...this.p}); data=[{id:this.p.id}]; }
       if(this.op==='update'){ const r=window.__weights.find(r=>r.id===this.f.id); if(r) Object.assign(r,this.p); data=r?[{id:r.id}]:[]; }
@@ -42,7 +47,7 @@ Q.prototype.then=function(res){
     if(this.op==='select'){
       if(ranged && window.__fail.events) error={code:'XX000',message:'events are down'};
       else {
-        data=window.__rows.filter(r=>(!this.f.baby_id||r.baby_id===this.f.baby_id)&&this.c.every(([k,op,v])=>op==='gte'?new Date(r[k])>=new Date(v):new Date(r[k])<new Date(v)))
+        data=window.__rows.filter(r=>forBaby(this,r)&&this.c.every(([k,op,v])=>op==='gte'?new Date(r[k])>=new Date(v):new Date(r[k])<new Date(v)))
           .sort((a,b)=>new Date(b.start_time)-new Date(a.start_time));
         if(this.rng) data=data.slice(this.rng[0],this.rng[1]+1);
         else if(this.lim!=null) data=data.slice(0,this.lim);
@@ -55,7 +60,9 @@ Q.prototype.then=function(res){
   }
   // __delay (milliseconds) makes reads slow, to check nothing stale is shown meanwhile.
   const done=()=>res({data,error});
-  if(window.__delay&&this.op==='select') setTimeout(done,window.__delay); else done();
+  const known=!('baby_id' in this.f)||window.__babies.some(b=>b.id===this.f.baby_id);
+  const wait=(window.__delay||0)+(window.__delayBy[this.f.baby_id]||0)+(known?0:250);
+  if(wait&&this.op==='select') setTimeout(done,wait); else done();
 };
 window.supabase={createClient:()=>({from:t=>new Q(t), rpc:async()=>({data:null,error:null}),
   auth:{getSession:async()=>({data:{session:{user:{id:'u1'}}}}), signInAnonymously:async()=>({data:{session:{user:{id:'u1'}}}})},
