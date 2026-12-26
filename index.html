@@ -1302,7 +1302,7 @@
               : `Bottle, ${displayMilk(e.amount)}${who}`;
           }
           if (e.type === "Diaper")
-            return `Diaper${e.details ? `, ${diaperLabel(e.details).toLowerCase()}` : ""}${who}`;
+            return `${DIAPER_NAME[e.details] || (e.details ? `${e.details} diaper` : "Diaper")}${who}`;
           return `${e.medicine || "Medicine"}, ${e.amount} ${e.unit}${who}`;
         }
         let timelineHtml = null;
@@ -1505,10 +1505,10 @@
         }
         // The family's names for the three kinds of diaper. The database still stores
         // Wet, Dirty and Both; only the words on screen differ.
-        // Everyday name: logging, Home, All history and the edit sheet.
+        // Short name: the logging buttons, All history and the edit sheet.
         const DIAPER_LABEL = { Wet: "Pee", Dirty: "Poop", Both: "Both" };
         const diaperLabel = (kind) => DIAPER_LABEL[kind] || kind || "Diaper";
-        // Long name: the Diapers section of Insights.
+        // Long name: the Home timeline and the Diapers section of Insights.
         const DIAPER_NAME = { Wet: "Pee pee", Dirty: "Poo poo", Both: "Poopy pee pee" };
         // A wet and dirty diaper is one change, counted once under "both".
         function diaperCounts(diapers) {
@@ -4192,7 +4192,7 @@
           $("settingsNapEnd").value = String(b.nap_end_hour ?? 18);
           $("settingsMilk").value = localStorage.getItem(LS.milk) || "oz";
           $("connectionInfo").textContent =
-            `Version 3.7.2 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
+            `Version 3.7.3 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
           openModal("settingsModal");
         }
         $("saveSettings").onclick = async () => {
