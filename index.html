@@ -202,6 +202,15 @@
       .xaxis span { min-width: 0; white-space: nowrap; }
       .chart-tip { min-height: 21px; margin-top: 8px; font-size: 14px; line-height: 1.5; }
       .chart-tip.hint { color: var(--muted); }
+      .tip-title { display: block; font-weight: 600; }
+      .tip-row { display: flex; align-items: center; gap: 8px; }
+      .tip-row .key { margin: 0; border-radius: 3px; }
+      .tip-row span:last-child { margin-left: auto; color: var(--muted); text-align: right; }
+      .note-btn { display: flex; align-items: flex-start; gap: 6px; width: 100%; min-height: 36px; margin-top: 6px; padding: 9px 0 0; border: 0; background: none; text-align: left; font-size: 12px; line-height: 1.4; color: var(--muted); }
+      .note-btn svg { flex-shrink: 0; margin-top: 1px; }
+      .stats + .stats { margin-top: 8px; }
+      /* A section's one-line summary is for when it is closed; open, the section speaks for itself. */
+      .acc.open .acc-sum { display: none; }
       .legend { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; font-size: 13px; color: var(--muted); }
       .legend .key { border-radius: 3px; }
       .legend .key.dash { width: 16px; height: 0; border-radius: 0; border-top: 1.5px dashed var(--muted); vertical-align: middle; }
@@ -1527,11 +1536,11 @@
           }
           return c;
         }
-        // "about 6–7.5 oz" (or mL, if that is the unit chosen in Settings).
+        // "6–7.5 oz" (or mL, if that is the unit chosen in Settings).
         function milkRange(low, high) {
           const mL = (localStorage.getItem(LS.milk) || "oz") === "mL",
             show = (oz) => (mL ? Math.round(oz * 29.5735) : Number(oz.toFixed(2)));
-          return `about ${show(low) === show(high) ? show(low) : `${show(low)}–${show(high)}`} ${mL ? "mL" : "oz"}`;
+          return `${show(low) === show(high) ? show(low) : `${show(low)}–${show(high)}`} ${mL ? "mL" : "oz"}`;
         }
         function pct(part, total) {
           return total ? Math.round((part / total) * 1000) / 10 : 0;
@@ -2764,6 +2773,7 @@
           openSections: {},
           timeline: "last24",
           picked: {},
+          notes: {}, // which "how this is worked out" notes are showing
         };
         const htmlCache = {};
         // Only touch the page when something changed, so an open section does not
@@ -2986,16 +2996,11 @@
         // A grid of tiles, two across on a phone. An odd one out takes the full row.
         function statsGrid(...tiles) {
           tiles = tiles.filter(Boolean);
+          if (!tiles.length) return "";
           if (tiles.length % 2)
             tiles.push(tiles.pop().replace('class="stat"', 'class="stat wide"'));
           return `<div class="stats">${tiles.join("")}</div>`;
         }
-        const feedName = (e) =>
-          e.feedKind === "Breast"
-            ? `Breast milk${e.mealSize ? `, ${e.mealSize.toLowerCase()}` : ""}`
-            : (e.feedKind || "Liquid") === "Solid"
-              ? feedLabel(e, false)
-              : `Bottle, ${displayMilk(e.amount)}`;
         const subHead = (title, note = "", extra = "") =>
           `<div class="sub-head"><span class="sub-title">${esc(title)}</span>${note ? `<span class="sub-note">${esc(note)}</span>` : ""}${extra}</div>`;
         const legend = (items) =>
@@ -3008,8 +3013,12 @@
 
         // One bar chart for every daily trend.
         // cols: [{ key, label, tip, parts: [[colour class, value], …] }]
+        // opts.startOnLast shows the newest day's numbers until another bar is tapped;
+        // a column's `detail` (ready-made HTML) is shown in place of its one-line tip.
         function barChart(id, title, cols, max, ticks, opts = {}) {
-          const picked = cols.find((c) => c.key === insights.picked[id]);
+          const picked =
+            cols.find((c) => c.key === insights.picked[id]) ||
+            (opts.startOnLast ? cols[cols.length - 1] : undefined);
           const bars = cols
             .map((c) => {
               const sum = c.parts.reduce((n, [, v]) => n + v, 0),
@@ -3038,7 +3047,7 @@
               : "") +
             `<div class="cols">${bars}</div></div>` +
             `<div class="xaxis" style="--n:${cols.length}" aria-hidden="true">${cols.map((c) => `<span>${esc(c.label)}</span>`).join("")}</div>` +
-            `<div class="chart-tip${picked ? "" : " hint"}" aria-live="polite">${esc(picked ? picked.tip : "Tap a bar for that day's numbers.")}</div>` +
+            `<div class="chart-tip${picked ? "" : " hint"}" aria-live="polite">${picked ? picked.detail || esc(picked.tip) : "Tap a bar for that day's numbers."}</div>` +
             (opts.legend || opts.ref
               ? legend([...(opts.legend || []), ...(opts.ref ? [["dash", opts.ref.label]] : [])])
               : "") +
@@ -3318,90 +3327,91 @@
             return html;
           },
 
+          // How much, how often, and the trend. What happened when is on Home.
           feed(ctx) {
             const c = feedCounts(ctx.feeds),
               gaps = [];
             for (let i = 1; i < ctx.feeds.length; i++)
               gaps.push(minutesBetween(ctx.feeds[i - 1].startTime, ctx.feeds[i].startTime));
-            const lastFeed = ctx.latest("Feed");
+            const days = ctx.ready ? ctx.dayStats() : [],
+              // A kind gets a line if it was logged in the past 24 hours or in the days charted.
+              any = (k) => c[k] > 0 || days.some((d) => d.feeds[k]),
+              estimated = c.breastHigh > 0,
+              nursed = (f) =>
+                f.breastHigh
+                  ? `est. ${milkRange(f.breastLow, f.breastHigh)}${f.breastUnsized ? `, ${f.breastUnsized} not sized` : ""}`
+                  : f.breast
+                    ? "no size logged"
+                    : "";
             let html =
-              subHead("Past 24 hours", `since ${stamp(ctx.w24.from)}`) +
+              subHead("Past 24 hours") +
               statsGrid(
-              stat(
-                "Feeds",
-                String(c.total),
-                c.breastHigh ? `${milkRange(c.oz + c.breastLow, c.oz + c.breastHigh)} of milk` : "",
-              ),
-              stat("Breast milk feeds", String(c.breast), c.breastHigh ? milkRange(c.breastLow, c.breastHigh) : ""),
-              stat("Bottles", String(c.bottle)),
-              (c.meal ? stat("Meals", String(c.meal)) : ""),
-              stat("Bottle volume", c.bottle ? displayMilk(c.oz) : "None recorded"),
-              stat("Average time between feeds", gaps.length ? duration(Math.round(mean(gaps))) : "—", gaps.length ? "" : "needs two feeds"),
-              stat(
-                "Last feed",
-                lastFeed ? ago(lastFeed.startTime) : "None yet",
-                lastFeed ? `${feedName(lastFeed)} · ${eventTime(lastFeed.startTime)}` : "",
-              ),
+                stat("Total feeds", String(c.total)),
+                stat(
+                  estimated ? "Est. total milk" : "Total milk",
+                  estimated
+                    ? milkRange(c.oz + c.breastLow, c.oz + c.breastHigh)
+                    : c.bottle
+                      ? displayMilk(c.oz)
+                      : "—",
+                ),
+                stat("Avg. interval", gaps.length ? duration(Math.round(mean(gaps))) : "—", gaps.length ? "" : "needs two feeds"),
+              ) +
+              statsGrid(
+                any("breast") ? stat("Nursing", plural(c.breast, "feed"), nursed(c).replace(/^./, (ch) => ch.toUpperCase())) : "",
+                any("bottle") ? stat("Bottle", plural(c.bottle, "feed"), c.bottle ? displayMilk(c.oz) : "") : "",
+                any("meal") ? stat("Meals", plural(c.meal, "meal")) : "",
               );
             html += subHead("Feeds by day", ctx.rangeText);
             if (!ctx.ready) return html + waitingNote();
-            const days = ctx.dayStats(),
-              most = Math.max(0, ...days.map((d) => d.feeds.total));
+            const most = Math.max(0, ...days.map((d) => d.feeds.total));
             if (!most) return html + `<div class="empty-note">No feeds were logged in these days.</div>`;
             const scale = niceScale(most),
-              any = (k) => days.some((d) => d.feeds[k]);
+              line = (cls, name, text) =>
+                `<span class="tip-row"><i class="key ${cls}"></i><span>${name}</span><span>${esc(text)}</span></span>`,
+              feedsAnd = (n, extra) => `${plural(n, "feed")}${extra ? ` · ${extra}` : ""}`;
             html += barChart(
               "feedDays",
               "Feeds by day",
-              days.map((d) => ({
-                key: d.key,
-                label: d.label,
-                tip: d.tracked
-                  ? `${d.name} · ${plural(d.feeds.total, "feed")}${d.feeds.total ? ` · ${[d.feeds.breast && `${d.feeds.breast} breast milk${d.feeds.breastHigh ? ` (${milkRange(d.feeds.breastLow, d.feeds.breastHigh)})` : ""}`, d.feeds.bottle && `${plural(d.feeds.bottle, "bottle")} (${displayMilk(d.feeds.oz)})`, d.feeds.meal && plural(d.feeds.meal, "meal")].filter(Boolean).join(", ")}` : ""}`
-                  : `${d.name} · not tracked yet`,
-                parts: [
-                  ["c-breast", d.feeds.breast],
-                  ["c-bottle", d.feeds.bottle],
-                  ["c-meal", d.feeds.meal],
-                ],
-              })),
-              scale.max,
-              scale.ticks.map((t) => ({ v: t, label: String(t) })),
-              {
-                legend: [
-                  ...(any("breast") ? [["c-breast", "Breast milk"]] : []),
-                  ...(any("bottle") ? [["c-bottle", "Bottle"]] : []),
-                  ...(any("meal") ? [["c-meal", "Meal"]] : []),
-                ],
-              },
-            );
-            const mL = (localStorage.getItem(LS.milk) || "oz") === "mL",
-              vol = (oz) => (mL ? Math.round(oz * 29.5735) : Math.round(oz * 100) / 100),
-              mostVol = Math.max(0, ...days.map((d) => vol(d.feeds.oz)));
-            html += subHead("Bottle volume by day", `${mL ? "mL" : "oz"} · ${ctx.rangeText}`);
-            if (!mostVol)
-              html += `<div class="empty-note">No bottle volume was recorded in these days.</div>`;
-            else {
-              const vs = niceScale(mostVol);
-              html += barChart(
-                "bottleDays",
-                "Bottle volume by day",
-                days.map((d) => ({
+              days.map((d) => {
+                const f = d.feeds,
+                  parts = [
+                    f.breast && `${f.breast} nursing${nursed(f) ? ` (${nursed(f)})` : ""}`,
+                    f.bottle && `${f.bottle} bottle (${displayMilk(f.oz)})`,
+                    f.meal && plural(f.meal, "meal"),
+                  ].filter(Boolean);
+                return {
                   key: d.key,
                   label: d.label,
+                  // One line, read out for the bar; the fuller version below is what shows on screen.
                   tip: d.tracked
-                    ? `${d.name} · ${d.feeds.bottle ? `${displayMilk(d.feeds.oz)} in ${plural(d.feeds.bottle, "bottle")}` : "no bottles"}`
+                    ? `${d.name} · ${plural(f.total, "feed")}${parts.length ? ` · ${parts.join(", ")}` : ""}`
                     : `${d.name} · not tracked yet`,
-                  parts: [["c-bottle", vol(d.feeds.oz)]],
-                })),
-                vs.max,
-                vs.ticks.map((t) => ({ v: t, label: String(t) })),
-              );
-            }
-            if (any("breast") || c.breast)
-              html += `<p class="fine">Breast milk is not measured. Its amounts are estimates from the size logged: ${Object.entries(BREAST_OZ)
-                .map(([size, [low, high]]) => `${size} ${milkRange(low, high).replace("about ", "")}`)
-                .join(", ")}. Bottle volume counts bottles only.${days.some((d) => d.feeds.breastUnsized) || c.breastUnsized ? " A breast milk feed saved without a size is not estimated." : ""}</p>`;
+                  detail: d.tracked
+                    ? `<b class="tip-title">${esc(`${d.name} · ${plural(f.total, "feed")}`)}</b>` +
+                      (any("breast") ? line("c-breast", "Nursing", feedsAnd(f.breast, nursed(f))) : "") +
+                      (any("bottle") ? line("c-bottle", "Bottle", feedsAnd(f.bottle, f.bottle ? displayMilk(f.oz) : "")) : "") +
+                      (any("meal") ? line("c-meal", "Meals", String(f.meal)) : "")
+                    : "",
+                  parts: [
+                    ["c-breast", f.breast],
+                    ["c-bottle", f.bottle],
+                    ["c-meal", f.meal],
+                  ],
+                };
+              }),
+              scale.max,
+              scale.ticks.map((t) => ({ v: t, label: String(t) })),
+              { startOnLast: true },
+            );
+            if (any("breast"))
+              html +=
+                `<button type="button" class="note-btn" data-note="feed" aria-expanded="${!!insights.notes.feed}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg><span>Nursing volumes are estimates based on logged feeding sizes.</span></button>` +
+                (insights.notes.feed
+                  ? `<p class="fine">${Object.entries(BREAST_OZ)
+                      .map(([size, [low, high]]) => `${size} ${milkRange(low, high)}`)
+                      .join(" · ")} per feed. Bottles are measured, not estimated.</p>`
+                  : "");
             return html;
           },
 
@@ -3655,6 +3665,10 @@
           if ((el = hit("[data-tl]"))) {
             insights.timeline = el.dataset.tl;
             delete insights.picked.tl;
+            return renderInsights();
+          }
+          if ((el = hit("[data-note]"))) {
+            insights.notes[el.dataset.note] = !insights.notes[el.dataset.note];
             return renderInsights();
           }
           if (hit("[data-retry]")) return loadInsights();
@@ -4206,7 +4220,7 @@
           $("settingsNapEnd").value = String(b.nap_end_hour ?? 18);
           $("settingsMilk").value = localStorage.getItem(LS.milk) || "oz";
           $("connectionInfo").textContent =
-            `Version 3.7.6 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
+            `Version 3.8.0 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
           openModal("settingsModal");
         }
         $("saveSettings").onclick = async () => {
