@@ -327,6 +327,33 @@ async def run(path, shots):
         check('page 3b: no script errors', page.errs, [])
         await page.context.close()
 
+        # ---- 8c. a baby's age on Home (today is Fri Dec 25 2026):
+        #          under 1 year: months, with weeks in brackets; 1 to 2 years: years and months, with
+        #          the total months in brackets; 2 and up: years and months
+        ages = [('2026-12-25', '0 months (0 weeks)'), ('2026-12-22', '0 months (0 weeks)'), ('2026-12-18', '0 months (1 week)'), ('2026-12-10', '0 months (2 weeks)'),
+                ('2026-11-25', '1 month (4 weeks)'), ('2026-09-01', '3 months (16 weeks)'), ('2025-12-26', '11 months (52 weeks)'),
+                ('2025-12-25', '1 year (12 months)'), ('2025-11-25', '1 year 1 month (13 months)'), ('2025-03-25', '1 year 9 months (21 months)'), ('2024-12-26', '1 year 11 months (23 months)'),
+                ('2024-12-25', '2 years'), ('2024-04-02', '2 years 8 months'), ('', '')]
+        page = await open_page(b, path, ROWS, NOW, '[' + ','.join(baby(f'kid{i}' if i else 'baby1', f'Kid {i}', dob) for i, (dob, _) in enumerate(ages)) + ']')
+        got = []
+        for i in range(len(ages)):
+            await page.click(f'#babyTabs .baby-tab >> nth={i}'); await page.wait_for_timeout(120)
+            got.append(await page.inner_text('#summaryAge'))
+        check('age: by birthday, from a newborn to a two-year-old', list(zip([d for d, _ in ages], got)), ages)
+        check('age: no birthday set, no age shown', flat(await page.inner_text('.strip-who')), 'Kid 13')
+        check('page 3c: no script errors', page.errs, [])
+        await page.context.close()
+        # the two real cases, on the narrowest phone
+        page = await open_page(b, path, ROWS, NOW, '[' + baby('baby1', 'Clark', '2026-12-10') + ',' + baby('baby2', 'Malcolm', '2025-03-25') + ']', size=(320, 568))
+        one_line = "(() => { const a = document.getElementById('summaryAge'); return [document.querySelector('.strip-who').innerText.replace(/\\s*\\n\\s*/g, ' | '), a.getClientRects().length, document.documentElement.scrollWidth <= innerWidth]; })()"
+        check('age: a newborn, beside the name, on one line', await page.evaluate(one_line), ['Clark | 0 months (2 weeks)', 1, True])
+        if shots: await page.screenshot(path=f'{shots}/age-newborn.png')
+        await page.click('#babyTabs .baby-tab >> nth=1'); await page.wait_for_timeout(200)
+        check('age: a one-year-old, beside the name, on one line', await page.evaluate(one_line), ['Malcolm | 1 year 9 months (21 months)', 1, True])
+        if shots: await page.screenshot(path=f'{shots}/age-toddler.png')
+        check('page 3c: no script errors', page.errs, [])
+        await page.context.close()
+
         # ---- 9. nothing logged at all: clean empty states, no made-up numbers
         page = await open_page(b, path, '[]', NOW, '[' + baby('baby1', 'Clark', '2026-12-10') + ']')
         await open_insights(page)

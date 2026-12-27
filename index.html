@@ -1024,19 +1024,35 @@
           if (h < 24) return r ? `${h}h ${r}m ago` : `${h}h ago`;
           return `${Math.floor(h / 24)}d ago`;
         }
+        // A baby's age, spelled out:
+        //   under 1 year    months, with weeks alongside:        "0 months (2 weeks)"
+        //   1 to 2 years    years and months, then total months: "1 year 9 months (21 months)"
+        //   2 years and up  years and months:                    "2 years 3 months"
         function ageText(dob) {
           if (!dob) return "";
           const [y, m, d] = String(dob).split("-").map(Number);
           if (!y) return "";
-          const now = new Date();
+          const now = new Date(),
+            count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
           let months = (now.getFullYear() - y) * 12 + (now.getMonth() + 1 - m);
           if (now.getDate() < d) months--;
           months = Math.max(0, months);
-          if (months < 1) return "<1 mo";
-          if (months < 12) return `${months} mo`;
+          if (months < 12) {
+            // Whole weeks since the birthday, counted in calendar days.
+            const days = Math.max(
+              0,
+              Math.round(
+                (new Date(now.getFullYear(), now.getMonth(), now.getDate()) -
+                  new Date(y, m - 1, d)) /
+                  86400000,
+              ),
+            );
+            return `${count(months, "month")} (${count(Math.floor(days / 7), "week")})`;
+          }
           const yrs = Math.floor(months / 12),
-            rem = months % 12;
-          return rem ? `${yrs} yr ${rem} mo` : `${yrs} yr`;
+            rem = months % 12,
+            spelled = `${count(yrs, "year")}${rem ? ` ${count(rem, "month")}` : ""}`;
+          return months < 24 ? `${spelled} (${count(months, "month")})` : spelled;
         }
         function displayMilk(oz) {
           const n = Number(oz) || 0;
@@ -4220,7 +4236,7 @@
           $("settingsNapEnd").value = String(b.nap_end_hour ?? 18);
           $("settingsMilk").value = localStorage.getItem(LS.milk) || "oz";
           $("connectionInfo").textContent =
-            `Version 3.8.0 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
+            `Version 3.8.1 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
           openModal("settingsModal");
         }
         $("saveSettings").onclick = async () => {
