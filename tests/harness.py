@@ -23,12 +23,15 @@ def utc(day, clock):
 def baby(id, name, dob, extra=''):
     return f"{{id:'{id}',name:'{name}',nap_start_hour:6,nap_end_hour:18,wake_target_minutes:120,date_of_birth:'{dob}',active:true,family_id:'fam'{extra}}}"
 
-async def open_page(browser, path, rows, now, babies, weights='[]', weights_table=True, size=(375, 667)):
+async def open_page(browser, path, rows, now, babies, weights='[]', weights_table=True, size=(375, 667),
+                    notes='[]', note_reads='[]', notes_table=True):
     ctx = await browser.new_context(timezone_id='America/Denver', viewport={'width': size[0], 'height': size[1]})
     page = await ctx.new_page()
     await page.clock.install(time=now)
     stub = (STUB.replace('__ROWS__', rows).replace('__BABIES__', babies).replace('__WEIGHTS__', weights)
-            .replace('__WEIGHTS_TABLE__', 'true' if weights_table else 'false'))
+            .replace('__WEIGHTS_TABLE__', 'true' if weights_table else 'false')
+            .replace('__NOTES__', notes).replace('__NOTE_READS__', note_reads)
+            .replace('__NOTES_TABLE__', 'true' if notes_table else 'false'))
     await page.route('**/supabase.js', lambda r: r.fulfill(body=stub, content_type='application/javascript'))
     await page.route('https://api.open-meteo.com/**', lambda r: r.abort())  # keep the check offline
     page.errs = []

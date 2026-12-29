@@ -26,6 +26,8 @@
         --v-asleep: #5a5fd6; --v-awake: #d9a93a; --v-na: #d5dbd6; --v-weight: #158a6c;
         --v-breast: #158a6c; --v-bottle: #4f9bd9; --v-meal: #e08a3c;
         --v-wet: #4a96d6; --v-dirty: #a05c10; --v-both: #e0a52e;
+        /* The red dot for unread notes. White text on it passes 4.5:1. */
+        --dot: #d92d20;
       }
       * { box-sizing: border-box; }
       html, body { margin: 0; width: 100%; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; }
@@ -54,10 +56,30 @@
       .baby-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--seg); border: 1px solid var(--line); }
       .baby-tab { flex: 1; height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-size: 16px; font-weight: 600; }
       .baby-tab.selected { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
-      .strip { border-radius: 18px; background: var(--card); border: 1px solid var(--line); padding: 14px 16px; }
+      /* Notes: a red count on the corner of a baby's tab, like an app icon badge. The
+         button is bigger than the dot so it is easy to hit; it sits beside the tab, not inside it. */
+      .tab-wrap { position: relative; flex: 1; display: flex; min-width: 0; }
+      .note-dot { position: absolute; z-index: 2; top: -14px; right: -10px; width: 40px; height: 40px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; }
+      .note-dot i { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--dot); color: #ffffff; font-size: 13px; font-style: normal; font-weight: 700; line-height: 22px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--bg); }
+      .strip { position: relative; border-radius: 18px; background: var(--card); border: 1px solid var(--line); padding: 14px 16px; }
       .strip-who { font-size: 13px; font-weight: 600; color: var(--muted); display: flex; gap: 6px; }
+      /* Opens the notes for the baby on screen. It sits on the big status line, which
+         is the one line of this card that never runs the full width. */
+      .notes-open { position: absolute; top: 30px; right: 12px; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: var(--seg); color: var(--ink); font-size: 14px; font-weight: 600; }
+      .notes-open::before { content: ""; position: absolute; inset: -6px; }
+      @media (max-width: 359px) { .notes-open { padding: 0 9px; } .notes-open span { display: none; } }
+      .note-card { margin-bottom: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; }
+      .note-card.new { border-color: var(--dot); background: var(--danger-bg); }
+      .note-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 13px; color: var(--muted); }
+      .note-meta b { font-size: 15px; font-weight: 700; color: var(--ink); }
+      .note-meta .tag.new { margin-left: auto; background: var(--dot); color: #ffffff; }
+      .note-body { margin-top: 6px; font-size: 16px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .note-del { display: block; min-height: 36px; margin: 4px 0 -8px -4px; padding: 0 4px; border: 0; background: none; color: var(--danger); font-size: 14px; font-weight: 600; }
+      #notesList .empty-note { margin-bottom: 14px; }
+      .notes-more { display: block; width: 100%; min-height: 44px; margin-bottom: 10px; border: 0; border-radius: 12px; background: var(--bg); color: var(--acc); font-size: 15px; font-weight: 600; }
       .strip-who .age:not(:empty)::before { content: "· "; }
-      .strip-main { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; margin-top: 2px; }
+      .strip-main { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; margin-top: 2px; padding-right: 88px; }
+      @media (max-width: 359px) { .strip-main { padding-right: 42px; } }
       .state-sub { font-size: 14px; color: var(--muted); margin-top: 2px; line-height: 1.5; }
       .wake-plan-line { display: block; }
       .wake-countdown { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: var(--feed-bg); color: var(--feed-ink); font-size: 13px; font-weight: 600; }
@@ -294,6 +316,9 @@
           <span id="stateLabel">Awake</span> <span id="stateMain">—</span>
         </div>
         <div class="state-sub" id="stateSub">Loading…</div>
+        <button class="notes-open" type="button" id="notesOpen" aria-label="Notes">
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H4l2.3-3.1A8 8 0 1 1 21 12z" /></svg><span>Notes</span>
+        </button>
       </section>
       <div class="tl-head">
         <span>Last 24 hours</span>
@@ -828,6 +853,27 @@
       </div>
     </div>
 
+    <!-- Notes for one baby: the unread ones first, then earlier ones, then a box to post a new one. -->
+    <div class="backdrop" id="notesModal">
+      <div class="modal">
+        <div class="modal-head">
+          <h3 id="notesTitle">Notes</h3>
+          <button class="close" data-close="notesModal" aria-label="Close">×</button>
+        </div>
+        <div id="notesList"></div>
+        <div class="field">
+          <label for="noteBody" id="noteBodyLabel">New note</label
+          ><textarea
+            class="textarea"
+            id="noteBody"
+            maxlength="1000"
+            placeholder="Leave a note for the other caretakers…"
+          ></textarea>
+        </div>
+        <button class="primary" id="saveNote">Post Note</button>
+      </div>
+    </div>
+
     <div class="backdrop" id="handoffModal">
       <div class="modal">
         <div class="modal-head">
@@ -862,6 +908,8 @@
           weather: "bt3.weather",
           insightsRange: "bt3.insightsRange",
           weights: "bt3.weights",
+          notes: "bt3.notes",
+          notesSeen: "bt3.notesSeen",
         };
         const $ = (id) => document.getElementById(id);
         const db = window.supabase.createClient(
@@ -886,6 +934,9 @@
           online: navigator.onLine,
           realtime: null,
           lastSync: null,
+          notes: [], // newest first, both babies
+          noteReads: [], // who has opened which note
+          notesState: "idle", // idle | ok | missing | error
         };
         let setupPerson = "Michael",
           feedMode = "now",
@@ -1893,6 +1944,33 @@
           }
         }
 
+        // Home's baby tabs. A baby with unread notes gets a red count on the corner of
+        // its tab; tapping the count opens those notes.
+        function renderBabyTabs() {
+          $("babyTabs").innerHTML = state.babies.length
+            ? state.babies
+                .map((b) => {
+                  const n = unreadNotes(b.id).length;
+                  return (
+                    `<div class="tab-wrap"><button class="baby-tab ${b.id === state.selectedBabyId ? "selected" : ""}" data-id="${esc(b.id)}">${esc(b.name)}</button>` +
+                    (n
+                      ? `<button class="note-dot" type="button" data-notes-for="${esc(b.id)}" aria-label="${n} new ${n === 1 ? "note" : "notes"} for ${esc(b.name)}"><i>${n > 99 ? "99+" : n}</i></button>`
+                      : "") +
+                    `</div>`
+                  );
+                })
+                .join("")
+            : '<button class="baby-tab selected" data-id="baby1">Malcolm</button><button class="baby-tab" data-id="baby2">Baby 2</button>';
+          // Home's own tabs only. Insights has tabs of the same look that handle their
+          // own taps; binding those here too made every tap there also ask for a baby
+          // with no id.
+          document
+            .querySelectorAll("#babyTabs .baby-tab")
+            .forEach((b) => (b.onclick = () => selectBaby(b.dataset.id)));
+          document
+            .querySelectorAll("#babyTabs .note-dot")
+            .forEach((b) => (b.onclick = () => openNotes(b.dataset.notesFor)));
+        }
         function render() {
           const now = new Date();
           $("dateLabel").textContent = now
@@ -1903,20 +1981,7 @@
             });
           renderWeather();
           $("personChip").textContent = state.member?.display_name || "Set up";
-          $("babyTabs").innerHTML = state.babies.length
-            ? state.babies
-                .map(
-                  (b) =>
-                    `<button class="baby-tab ${b.id === state.selectedBabyId ? "selected" : ""}" data-id="${esc(b.id)}">${esc(b.name)}</button>`,
-                )
-                .join("")
-            : '<button class="baby-tab selected" data-id="baby1">Malcolm</button><button class="baby-tab" data-id="baby2">Baby 2</button>';
-          // Home's own tabs only. Insights has tabs of the same look that handle their
-          // own taps; binding those here too made every tap there also ask for a baby
-          // with no id.
-          document
-            .querySelectorAll("#babyTabs .baby-tab")
-            .forEach((b) => (b.onclick = () => selectBaby(b.dataset.id)));
+          renderBabyTabs();
           const baby = currentBaby(),
             a = analytics();
           $("summaryBaby").textContent = baby.name || "Baby";
@@ -2099,6 +2164,7 @@
         }
         async function refresh() {
           if (!state.member) return;
+          loadNotes(); // not awaited: the entries do not wait on the notes
           try {
             await loadBabies();
             await loadEvents();
@@ -2166,6 +2232,21 @@
             )
             .subscribe();
         }
+        // Notes too. No family filter here: the database only sends this login its own
+        // family's notes, and a filter would hide deletions.
+        async function subscribeNotes() {
+          if (state.notesChannel) await db.removeChannel(state.notesChannel);
+          if (!state.familyId) return;
+          const changed = () => {
+            clearTimeout(notesTimer);
+            notesTimer = setTimeout(loadNotes, 150);
+          };
+          state.notesChannel = db
+            .channel("baby-tracker-notes")
+            .on("postgres_changes", { event: "*", schema: "public", table: "notes" }, changed)
+            .on("postgres_changes", { event: "*", schema: "public", table: "note_reads" }, changed)
+            .subscribe();
+        }
 
         async function ensureAuth() {
           let {
@@ -2180,7 +2261,10 @@
         }
         async function boot() {
           const cached = loadCache();
-          if (cached) render();
+          if (cached) {
+            loadNotesCache();
+            render();
+          }
           try {
             await ensureAuth();
             await loadMember();
@@ -2191,6 +2275,7 @@
             }
             await refresh();
             await subscribeRealtime();
+            await subscribeNotes();
             flushPending();
           } catch (e) {
             console.error(e);
@@ -2232,6 +2317,7 @@
             closeModal("setupModal");
             await refresh();
             await subscribeRealtime();
+            await subscribeNotes();
             showToast("Baby Tracker connected");
           } catch (e) {
             showToast(e.message || "Could not connect.", true);
@@ -4236,7 +4322,7 @@
           $("settingsNapEnd").value = String(b.nap_end_hour ?? 18);
           $("settingsMilk").value = localStorage.getItem(LS.milk) || "oz";
           $("connectionInfo").textContent =
-            `Version 3.8.1 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
+            `Version 3.9.0 · ${navigator.onLine ? "Online" : "Offline"} · ${getPending().length} pending`;
           openModal("settingsModal");
         }
         $("saveSettings").onclick = async () => {
@@ -4294,6 +4380,346 @@
             showToast(e.message, true);
           }
         };
+
+        // ---- Notes: a message left on one baby for the other caretakers ----
+        // A note from someone else puts a red count on that baby's tab. Opening the
+        // baby's notes marks them read for this person, on every device they use.
+        const NOTE_LIMIT = 200,
+          NOTE_MAX = 1000,
+          NOTES_SHOWN = 2;
+        const notesView = { babyId: null, fresh: new Set(), showAll: false };
+        let notesTimer = null,
+          notesToken = 0;
+        function sameName(a, b) {
+          const x = String(a || "").trim().toLowerCase();
+          return !!x && x === String(b || "").trim().toLowerCase();
+        }
+        function normalizeNote(r) {
+          return {
+            id: r.id,
+            babyId: r.baby_id,
+            body: r.body || "",
+            by: r.created_by || "",
+            byUserId: r.created_by_user_id || null,
+            createdAt: r.created_at || isoNow(),
+          };
+        }
+        function saveNotesCache() {
+          try {
+            localStorage.setItem(
+              LS.notes,
+              JSON.stringify({
+                familyId: state.familyId,
+                notes: state.notes,
+                reads: state.noteReads,
+              }),
+            );
+          } catch (_) {}
+        }
+        function loadNotesCache() {
+          try {
+            const c = JSON.parse(localStorage.getItem(LS.notes) || "null");
+            if (!c || c.familyId !== state.familyId || !Array.isArray(c.notes)) return;
+            state.notes = c.notes;
+            state.noteReads = Array.isArray(c.reads) ? c.reads : [];
+          } catch (_) {}
+        }
+        // Notes opened on this phone whose read mark has not reached the database yet
+        // (the phone was offline, say). They count as read here and are sent later.
+        function seenNotes() {
+          try {
+            return new Set(JSON.parse(localStorage.getItem(LS.notesSeen) || "[]"));
+          } catch (_) {
+            return new Set();
+          }
+        }
+        function setSeenNotes(seen) {
+          try {
+            localStorage.setItem(LS.notesSeen, JSON.stringify([...seen]));
+          } catch (_) {}
+        }
+        // Mine if this login wrote it, or someone with my name did (me on another device).
+        function noteIsMine(n) {
+          return (
+            (!!state.user && n.byUserId === state.user.id) ||
+            sameName(n.by, state.member?.display_name)
+          );
+        }
+        function noteIsRead(n, seen = seenNotes()) {
+          return (
+            seen.has(n.id) ||
+            state.noteReads.some(
+              (r) =>
+                r.noteId === n.id &&
+                ((!!state.user && r.userId === state.user.id) ||
+                  sameName(r.name, state.member?.display_name)),
+            )
+          );
+        }
+        function unreadNotes(babyId) {
+          if (!state.member || !state.notes.length) return [];
+          const seen = seenNotes();
+          return state.notes.filter(
+            (n) => n.babyId === babyId && !noteIsMine(n) && !noteIsRead(n, seen),
+          );
+        }
+        function notesMissing(e) {
+          const code = String(e?.code || ""),
+            msg = String(e?.message || "").toLowerCase();
+          return (
+            code === "PGRST205" ||
+            code === "42P01" ||
+            (msg.includes("note") &&
+              (msg.includes("could not find") || msg.includes("does not exist")))
+          );
+        }
+        function noteError(e) {
+          return notesMissing(e)
+            ? "Notes are not set up yet. Run db/notes.sql in Supabase first."
+            : e?.message || "Something went wrong with the note.";
+        }
+        async function loadNotes() {
+          if (!state.member || !state.familyId) return;
+          const token = ++notesToken;
+          try {
+            const [n, r] = await Promise.all([
+              db
+                .from("notes")
+                .select("*")
+                .eq("family_id", state.familyId)
+                .order("created_at", { ascending: false })
+                .limit(NOTE_LIMIT),
+              db
+                .from("note_reads")
+                .select("*")
+                .eq("family_id", state.familyId)
+                .order("read_at", { ascending: false })
+                .limit(NOTE_LIMIT * 5),
+            ]);
+            if (n.error) throw n.error;
+            if (r.error) throw r.error;
+            if (token !== notesToken) return;
+            state.notes = (n.data || [])
+              .map(normalizeNote)
+              .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            state.noteReads = (r.data || []).map((x) => ({
+              noteId: x.note_id,
+              userId: x.reader_user_id,
+              name: x.reader_name || "",
+            }));
+            state.notesState = "ok";
+            saveNotesCache();
+            await syncSeenNotes();
+          } catch (e) {
+            if (token !== notesToken) return;
+            const missing = notesMissing(e);
+            state.notesState = missing ? "missing" : "error";
+            if (missing) {
+              state.notes = [];
+              state.noteReads = [];
+              if ($("notesModal").classList.contains("open")) {
+                closeModal("notesModal");
+                showToast(noteError(e), true);
+              }
+            } else console.warn("notes", e);
+          }
+          renderBabyTabs();
+          renderNotes();
+        }
+        // Send any read marks still waiting on this phone, and forget the ones that
+        // are saved or whose note is gone.
+        async function syncSeenNotes() {
+          const seen = seenNotes();
+          if (!seen.size || !state.user) return;
+          const known = new Set(state.notes.map((n) => n.id)),
+            todo = [];
+          for (const id of [...seen]) {
+            if (
+              !known.has(id) ||
+              state.noteReads.some((r) => r.noteId === id && r.userId === state.user.id)
+            )
+              seen.delete(id);
+            else todo.push(id);
+          }
+          setSeenNotes(seen);
+          await saveNoteReads(todo);
+        }
+        async function saveNoteReads(ids) {
+          if (!ids.length || !navigator.onLine || !state.user || !state.member) return;
+          try {
+            const name = String(state.member.display_name || "").slice(0, 40);
+            const { error } = await db.from("note_reads").upsert(
+              ids.map((id) => ({
+                note_id: id,
+                family_id: state.familyId,
+                reader_user_id: state.user.id,
+                reader_name: name,
+              })),
+              { onConflict: "note_id,reader_user_id", ignoreDuplicates: true },
+            );
+            if (error) throw error;
+            const seen = seenNotes();
+            for (const id of ids) {
+              seen.delete(id);
+              if (!state.noteReads.some((r) => r.noteId === id && r.userId === state.user.id))
+                state.noteReads.push({ noteId: id, userId: state.user.id, name });
+            }
+            setSeenNotes(seen);
+            saveNotesCache();
+          } catch (e) {
+            // Still counted as read on this phone; sent again the next time notes load.
+            console.warn("note reads", e);
+          }
+        }
+        function markNotesRead(list) {
+          if (!list.length) return;
+          const seen = seenNotes();
+          list.forEach((n) => seen.add(n.id));
+          setSeenNotes(seen);
+          renderBabyTabs();
+          saveNoteReads(list.map((n) => n.id));
+        }
+        function noteWhen(iso) {
+          const d = new Date(iso);
+          if (Number.isNaN(d.getTime())) return "";
+          const day =
+            d.getFullYear() === new Date().getFullYear()
+              ? dateShort(iso)
+              : d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+          return `${day} at ${clock(iso)}`;
+        }
+        function noteCard(n, isNew) {
+          return (
+            `<div class="note-card${isNew ? " new" : ""}"><div class="note-meta"><b>${esc(n.by || "Someone")}</b><span>${esc(noteWhen(n.createdAt))}</span>${isNew ? '<em class="tag new">New</em>' : ""}</div>` +
+            `<div class="note-body">${esc(n.body)}</div>` +
+            (noteIsMine(n)
+              ? `<button class="note-del" type="button" data-note-del="${esc(n.id)}">Delete</button>`
+              : "") +
+            `</div>`
+          );
+        }
+        function notesBaby() {
+          return state.babies.find((b) => b.id === notesView.babyId) || currentBaby();
+        }
+        function renderNotes() {
+          if (!$("notesModal").classList.contains("open")) return;
+          const b = notesBaby(),
+            name = b.name || "baby";
+          $("notesTitle").textContent = `Notes for ${name}`;
+          $("saveNote").textContent = `Post Note for ${name}`;
+          // Unread when the sheet opened (or arriving while it is open) stay marked
+          // New until it is closed, even though the red dot clears straight away.
+          const unread = unreadNotes(b.id);
+          unread.forEach((n) => notesView.fresh.add(n.id));
+          const all = state.notes.filter((n) => n.babyId === b.id),
+            fresh = all.filter((n) => notesView.fresh.has(n.id)),
+            earlier = all.filter((n) => !notesView.fresh.has(n.id)),
+            shown = notesView.showAll ? earlier : earlier.slice(0, NOTES_SHOWN),
+            hidden = earlier.length - shown.length;
+          let html = "";
+          if (state.notesState === "error")
+            html += `<div class="empty-note">${navigator.onLine ? "Notes could not be loaded just now." : "You are offline."} Showing the notes last saved on this phone.</div>`;
+          if (!all.length)
+            html += `<div class="empty-note">No notes for ${esc(name)} yet. Post one below and the other caretakers will see a red dot on ${esc(name)}'s name.</div>`;
+          html += fresh.map((n) => noteCard(n, true)).join("");
+          html += shown.map((n) => noteCard(n, false)).join("");
+          if (hidden > 0)
+            html += `<button class="notes-more" type="button" id="notesMore">Show ${hidden} earlier ${hidden === 1 ? "note" : "notes"}</button>`;
+          $("notesList").innerHTML = html;
+          document
+            .querySelectorAll("[data-note-del]")
+            .forEach((x) => (x.onclick = () => deleteNote(x.dataset.noteDel)));
+          if ($("notesMore"))
+            $("notesMore").onclick = () => {
+              notesView.showAll = true;
+              renderNotes();
+            };
+          markNotesRead(unread);
+        }
+        function openNotes(babyId = state.selectedBabyId) {
+          if (!state.member) return openModal("setupModal");
+          if (state.notesState === "missing")
+            return showToast(
+              "Notes are not set up yet. Run db/notes.sql in Supabase first.",
+              true,
+            );
+          const b = state.babies.find((x) => x.id === babyId) || currentBaby();
+          // A half-written note stays put, unless it was being written for the other baby.
+          if (notesView.babyId !== b.id) $("noteBody").value = "";
+          notesView.babyId = b.id;
+          notesView.fresh = new Set();
+          notesView.showAll = false;
+          openModal("notesModal");
+          renderNotes();
+          $("notesModal").querySelector(".modal").scrollTop = 0;
+          loadNotes();
+        }
+        $("notesOpen").onclick = () => openNotes();
+        $("saveNote").onclick = async () => {
+          if (!state.member) return openModal("setupModal");
+          const b = notesBaby(),
+            body = $("noteBody").value.trim();
+          if (!body) return showToast("Write the note first.", true);
+          if (body.length > NOTE_MAX)
+            return showToast(`Keep the note under ${NOTE_MAX} characters.`, true);
+          if (!navigator.onLine)
+            return showToast("You are offline. Connect to post the note.", true);
+          if (!state.user)
+            return showToast("Still connecting. Try again in a moment.", true);
+          $("saveNote").disabled = true;
+          try {
+            // The database stamps the date and time.
+            const row = {
+              id: makeId(),
+              family_id: state.familyId,
+              baby_id: b.id,
+              body,
+              created_by: String(state.member.display_name || "").slice(0, 40),
+              created_by_user_id: state.user.id,
+            };
+            const { data, error } = await db.from("notes").insert(row).select("*");
+            if (error) throw error;
+            const saved =
+              Array.isArray(data) && data[0] ? data[0] : { ...row, created_at: isoNow() };
+            state.notes = [
+              normalizeNote(saved),
+              ...state.notes.filter((n) => n.id !== row.id),
+            ];
+            state.notesState = "ok";
+            saveNotesCache();
+            $("noteBody").value = "";
+            closeModal("notesModal");
+            renderBabyTabs();
+            showToast(`Note posted for ${b.name || "baby"}`);
+          } catch (e) {
+            showToast(noteError(e), true);
+          } finally {
+            $("saveNote").disabled = false;
+          }
+        };
+        async function deleteNote(id) {
+          const n = state.notes.find((x) => x.id === id);
+          if (!n) return;
+          if (!navigator.onLine)
+            return showToast("You are offline. Connect to delete the note.", true);
+          if (!confirm("Delete this note? The other caretakers will no longer see it.")) return;
+          try {
+            const { error } = await db
+              .from("notes")
+              .delete()
+              .eq("family_id", state.familyId)
+              .eq("id", id);
+            if (error) throw error;
+            state.notes = state.notes.filter((x) => x.id !== id);
+            state.noteReads = state.noteReads.filter((r) => r.noteId !== id);
+            saveNotesCache();
+            renderBabyTabs();
+            renderNotes();
+            showToast("Note deleted");
+          } catch (e) {
+            showToast(noteError(e), true);
+          }
+        }
 
         $("openHandoff").onclick = async () => {
           closeModal("settingsModal");

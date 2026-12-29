@@ -9,6 +9,10 @@ window.__rows = __ROWS__;
 window.__babies = __BABIES__;
 window.__weights = __WEIGHTS__;
 window.__weightsTable = __WEIGHTS_TABLE__;
+window.__notes = __NOTES__;          // rows of public.notes
+window.__noteReads = __NOTE_READS__; // rows of public.note_reads
+window.__notesTable = __NOTES_TABLE__;
+window.__rt = [];  // realtime handlers the page registered: {table, cb}. A check calls cb() to play "the other phone changed something".
 window.__fail = {};  // __fail.events = true makes date-range reads of entries fail
 window.__delay = 0;
 window.__delayBy = {};  // extra milliseconds for one baby's reads, e.g. {baby2: 600}
@@ -43,6 +47,17 @@ Q.prototype.then=function(res){
       if(this.op==='update'){ const r=window.__weights.find(r=>r.id===this.f.id); if(r) Object.assign(r,this.p); data=r?[{id:r.id}]:[]; }
       if(this.op==='delete') window.__weights=window.__weights.filter(r=>r.id!==this.f.id); }
   }
+  else if(this.t==='notes'||this.t==='note_reads'){
+    const reads=this.t==='note_reads', when=reads?'read_at':'created_at';
+    if(!window.__notesTable) error={code:'PGRST205',message:"Could not find the table 'public."+this.t+"' in the schema cache"};
+    else if(window.__fail.notes) error={code:'XX000',message:'notes are down'};
+    else if(this.op==='select') data=(reads?window.__noteReads:window.__notes).map(r=>({...r})).sort((a,b)=>new Date(b[when])-new Date(a[when]));
+    else { window.__writes.push({op:this.op,t:this.t,p:this.p,id:this.f.id});
+      if(this.op==='insert'){ const row={created_at:new Date().toISOString(),...this.p}; window.__notes.push(row); data=[{...row}]; }
+      // Like "on conflict do nothing": a read mark that is already there is left alone.
+      if(this.op==='upsert') for(const r of [].concat(this.p)) if(!window.__noteReads.some(x=>x.note_id===r.note_id&&x.reader_user_id===r.reader_user_id)) window.__noteReads.push({read_at:new Date().toISOString(),...r});
+      if(this.op==='delete'){ window.__notes=window.__notes.filter(r=>r.id!==this.f.id); window.__noteReads=window.__noteReads.filter(r=>r.note_id!==this.f.id); } }
+  }
   else if(this.t==='events'){
     if(this.op==='select'){
       if(ranged && window.__fail.events) error={code:'XX000',message:'events are down'};
@@ -66,4 +81,4 @@ Q.prototype.then=function(res){
 };
 window.supabase={createClient:()=>({from:t=>new Q(t), rpc:async()=>({data:null,error:null}),
   auth:{getSession:async()=>({data:{session:{user:{id:'u1'}}}}), signInAnonymously:async()=>({data:{session:{user:{id:'u1'}}}})},
-  channel:()=>({on(){return this},subscribe(){return this}}), removeChannel:async()=>{}})};
+  channel:()=>({on(_e,f,cb){window.__rt.push({table:f&&f.table,cb}); return this},subscribe(){return this}}), removeChannel:async()=>{}})};
