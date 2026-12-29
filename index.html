@@ -200,6 +200,11 @@
       .nb-track i { display: block; height: 100%; border-radius: 3px; }
       .nb-row b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
       .tip-row .sig.sm { margin-left: 7px; }
+      /* What each session type means, in the notes under the chart. */
+      .nb-key { display: grid; gap: 4px; padding: 4px 0 6px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+      .nb-key div { display: flex; align-items: baseline; }
+      .nb-key b { font-weight: 600; color: var(--ink); }
+      .nb-key .sig.sm { margin: 0 8px 0 0; }
       .sig.md { height: 15px; }
       .sig.md i { width: 4px; margin-left: 2px; border-radius: 2px; }
       .sig.md i:first-child { margin-left: 0; }
@@ -3592,10 +3597,15 @@
               ? ""
               :
                 `<div class="note-line"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg><span>Breastfeeding types describe the nursing seen, not how much milk was taken. Only bottles are measured.</span></div>` +
+                // What each type means, with the same icons as the Feed pop-up.
+                `<div class="nb-key">${NURSING.map(
+                  (n, i) => `<div>${sigIcon(i + 1, "sm")}<span><b>${n.key}:</b> ${n.text[0].toLowerCase()}${n.text.slice(1)}</span></div>`,
+                ).join("")}</div>` +
+                // Only while entries logged by size are still in view.
                 (any("earlier")
-                  ? `<p class="fine">Entries logged by size, before the session types, keep their original estimates: ${Object.entries(BREAST_OZ)
+                  ? `<p class="fine">Striped entries were logged by size and keep those estimates: ${Object.entries(BREAST_OZ)
                       .map(([size, [low, high]]) => `${size} ${milkRange(low, high)}`)
-                      .join(" · ")} per feed.</p>`
+                      .join(" · ")}.</p>`
                   : "");
             html += subHead("Feeds by day", ctx.rangeText);
             if (!ctx.ready) return html + waitingNote();

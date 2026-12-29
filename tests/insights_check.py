@@ -165,15 +165,19 @@ async def run(path, shots):
         check('feeding: the day\'s rows carry the chart\'s colours and the type icons, so the key names only the average',
               [await page.evaluate("[...document.querySelectorAll('#accBody-feed .tip-row')].map(r => r.querySelector('.key').className.replace('key ', '') + ':' + r.querySelectorAll('.sig i.on').length)"), flat(await page.inner_text('#accBody-feed .legend'))],
               [['c-n1:1', 'c-n2:2', 'c-n3:3', 'c-n4:4', 'c-nold:0', 'c-bottle:0'], 'Average 5 feeds a day over 7 days'])
-        check('feeding: the notes say what is measured, and that entries logged by size keep their estimates',
-              [await page.inner_text('#accBody-feed .note-line'), await page.inner_text('#accBody-feed > .fine'), await page.locator('#accBody-feed button:not(.col)').count()],
+        check('feeding: the notes say what is measured, what each type means (with its icon), and what the striped entries are',
+              [await page.inner_text('#accBody-feed .note-line'),
+               await page.evaluate("[...document.querySelectorAll('#accBody-feed .nb-key > div')].map(d => d.querySelectorAll('.sig i.on').length + ' ' + d.innerText.trim())"),
+               await page.inner_text('#accBody-feed > .fine'), await page.locator('#accBody-feed button:not(.col)').count()],
               ['Breastfeeding types describe the nursing seen, not how much milk was taken. Only bottles are measured.',
-               'Entries logged by size, before the session types, keep their original estimates: Small 0.5–1.5 oz · Medium 2–2.5 oz · Large 3–4 oz per feed.', 0])
+               ['1 Brief: a short session with limited active nursing', '2 Light: some active nursing, less than usual',
+                '3 Substantial: sustained, active nursing', '4 Extended: prolonged, active nursing'],
+               'Striped entries were logged by size and keep those estimates: Small 0.5–1.5 oz · Medium 2–2.5 oz · Large 3–4 oz.', 0])
         check('feeding: the section\'s one-line summary shows only while it is closed', await page.evaluate("['feed', 'weight'].map(k => getComputedStyle(document.getElementById('accSum-' + k)).display)"), ['none', 'block'])
         await page.evaluate("localStorage.setItem('bt3.milkUnit', 'mL')"); await page.clock.fast_forward('00:11'); await page.wait_for_timeout(150)
         check('feeding: the amounts follow the unit chosen in Settings; counts do not change', [(await tiles(page, 'feed'))[2:], (await day())[5:], await page.inner_text('#accBody-feed > .fine'), (await shape())[0]],
               [['Nursing = 3 sessions (Not measured)', 'Bottle = 2 feeds (177 mL, measured)'], ['Nursing, by size | 3 feeds · est. 177–222 mL', 'Bottle | 2 feeds · 177 mL'],
-               'Entries logged by size, before the session types, keep their original estimates: Small 15–44 mL · Medium 59–74 mL · Large 89–118 mL per feed.', ['0', '2', '4', '6']])
+               'Striped entries were logged by size and keep those estimates: Small 15–44 mL · Medium 59–74 mL · Large 89–118 mL.', ['0', '2', '4', '6']])
         await page.evaluate("localStorage.setItem('bt3.milkUnit', 'oz')")
         await page.clock.fast_forward('00:25'); await page.wait_for_timeout(150)   # the page refreshes every 10 seconds
         check('sections: still open after the clock ticks, and the tap is remembered',
