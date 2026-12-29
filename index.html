@@ -124,6 +124,22 @@
       .chips { display: flex; flex-wrap: wrap; gap: 8px; }
       .chip { height: 44px; padding: 0 14px; border-radius: 22px; border: 2px solid var(--line); background: var(--card); font-size: 15px; font-weight: 600; }
       .chip.selected { border-color: var(--acc); background: var(--feed-bg); }
+      /* Breastfeeding session: four stacked choices, each with a signal-style icon. */
+      .field .hint { margin: -2px 0 10px; font-size: 14px; line-height: 1.4; color: var(--muted); }
+      .nurse-opts { display: grid; gap: 8px; }
+      .nurse-opt { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 62px; padding: 10px 14px; border: 2px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); text-align: left; }
+      .nurse-opt.selected { border-color: var(--acc); background: var(--feed-bg); }
+      .nurse-opt b { display: block; font-size: 16px; font-weight: 600; }
+      .nurse-opt small { display: block; margin-top: 1px; font-size: 14px; line-height: 1.35; color: var(--muted); }
+      /* The icon: four bars, each taller than the last. Lit bars say which of the four types it is. */
+      .sig { display: inline-block; flex-shrink: 0; height: 20px; font-size: 0; line-height: 0; white-space: nowrap; }
+      .sig i { display: inline-block; width: 5px; margin-left: 2px; border-radius: 2.5px; background: #bcc7c0; vertical-align: bottom; }
+      .sig i:first-child { margin-left: 0; }
+      .sig i.on { background: var(--v-breast); }
+      .sig i:nth-child(1) { height: 40%; } .sig i:nth-child(2) { height: 60%; } .sig i:nth-child(3) { height: 80%; } .sig i:nth-child(4) { height: 100%; }
+      .sig.sm { height: 12px; margin: 0 2px 0 5px; vertical-align: -1px; }
+      .sig.sm i { width: 3px; margin-left: 1.5px; border-radius: 1.5px; }
+      .sig.sm i:first-child { margin-left: 0; }
       .when-text { margin-top: 10px; font-size: 15px; color: var(--muted); }
       .when-text strong { color: var(--ink); }
       .stepper { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; }
@@ -471,6 +487,13 @@
             </div>
           </div>
         </div>
+        <div id="nursingFields" class="hidden">
+          <div class="field">
+            <label id="nursingLabel">Breastfeeding Session</label>
+            <p class="hint">How would you describe this feeding?</p>
+            <div class="nurse-opts" id="nursingSessions" role="radiogroup" aria-labelledby="nursingLabel"></div>
+          </div>
+        </div>
         <div id="sizedFeedFields" class="hidden">
           <div class="field">
             <label id="mealSizeLabel">Meal size</label>
@@ -718,6 +741,13 @@
               />
             </div>
           </div>
+          <div id="eventNursingFields" class="hidden">
+            <div class="field">
+              <label id="eventNursingLabel">Breastfeeding Session</label>
+              <p class="hint hidden" id="eventNursingEarlier"></p>
+              <div class="nurse-opts" id="eventNursingSessions" role="radiogroup" aria-labelledby="eventNursingLabel"></div>
+            </div>
+          </div>
           <div id="eventSizedFields" class="hidden">
             <div class="field">
               <label id="eventMealSizeLabel">Meal size</label
@@ -943,6 +973,8 @@
           feedMode = "now",
           feedKind = "Liquid",
           mealSize = "Medium",
+          nursingSession = "", // the type picked in the Feed pop-up; empty until one is tapped
+          eventNursing = "", // the same, in the edit sheet
           diaperMode = "now",
           medMode = "now",
           diaperType = "Wet",
@@ -1120,13 +1152,50 @@
             return `${size} meal${includeNotes && notes ? ` · ${notes}` : ""}`;
           }
           if (e.feedKind === "Breast")
-            return `Breast milk${e.mealSize ? ` · ${e.mealSize}` : ""}`;
+            return `Breast milk${nursingWord(e) ? ` · ${nursingWord(e)}` : ""}`;
           return displayMilk(e.amount);
         }
-        // Breast milk and solid food are logged by size (Small, Medium, Large), bottles by ounces.
+        // Solid food is logged by size (Small, Medium, Large), bottles by ounces.
         function hasFeedSize(kind) {
-          return kind === "Solid" || kind === "Breast";
+          return kind === "Solid";
         }
+        // Breastfeeding is logged as one of four session types. They describe what the
+        // caregiver saw, how long and how actively the baby nursed, and never a volume:
+        // nothing in the app turns a session type into ounces.
+        // Entries saved before the session types existed carry a size instead (Small,
+        // Medium or Large, in mealSize). Those are kept and shown exactly as logged.
+        const NURSING = [
+          { key: "Brief", text: "A short session with limited active nursing" },
+          { key: "Light", text: "Some active nursing, less than usual" },
+          { key: "Substantial", text: "Sustained, active nursing" },
+          { key: "Extended", text: "Prolonged, active nursing" },
+        ];
+        // 1 to 4 for a session type, 0 for anything else.
+        const nursingLevel = (key) => NURSING.findIndex((n) => n.key === key) + 1;
+        // The word shown for a breast milk entry: its session type, or its earlier size.
+        const nursingWord = (e) => e.nursingSession || e.mealSize || "";
+        // Four bars, the first `level` of them lit. Used wherever a session type is shown.
+        function sigIcon(level, cls = "") {
+          return `<span class="sig${cls ? ` ${cls}` : ""}" aria-hidden="true">${[1, 2, 3, 4].map((n) => `<i${n <= level ? ' class="on"' : ""}></i>`).join("")}</span>`;
+        }
+        // The small icon that follows a session type in a line of text. Nothing for other entries.
+        const nursingSig = (e) =>
+          e && e.type === "Feed" && e.feedKind === "Breast" && nursingLevel(e.nursingSession)
+            ? sigIcon(nursingLevel(e.nursingSession), "sm")
+            : "";
+        // The four choices, as a stack of buttons. None is picked unless `picked` names one.
+        function renderNursingOptions(boxId, picked) {
+          $(boxId).innerHTML = NURSING.map(
+            (n, i) =>
+              `<button type="button" class="nurse-opt${n.key === picked ? " selected" : ""}" role="radio" aria-checked="${n.key === picked}" data-nursing="${n.key}">${sigIcon(i + 1)}<span><b>${n.key}</b><small>${n.text}</small></span></button>`,
+          ).join("");
+        }
+        const NURSING_PICK = "Choose how the breastfeeding session went.";
+        // Saving a session type needs the nursing_session column (db/nursing_sessions.sql).
+        const nursingSaveError = (err) =>
+          /nursing_session/i.test(String(err?.message || ""))
+            ? "Breastfeeding sessions need a one-time database update: run db/nursing_sessions.sql in Supabase."
+            : err.message;
         function feedEmoji(e) {
           const kind = (e && e.feedKind) || "Liquid";
           return kind === "Solid" ? "🍽️" : kind === "Breast" ? "🤱" : "🍼";
@@ -1164,6 +1233,7 @@
                   : "Solid"
                 : ""),
             mealSize: r.meal_size || "",
+            nursingSession: r.nursing_session || "",
             mealNotes: r.meal_notes || "",
             createdAt: r.created_at,
           };
@@ -1184,10 +1254,15 @@
             recorded_by_user_id: state.user.id,
             details: e.details || null,
             feed_kind: e.type === "Feed" ? e.feedKind || "Liquid" : null,
+            // A size: solid food, and breast milk entries from before the session types.
             meal_size:
-              e.type === "Feed" && hasFeedSize(e.feedKind)
+              e.type === "Feed" && ["Solid", "Breast"].includes(e.feedKind)
                 ? e.mealSize || null
                 : null,
+            // Sent only when there is one, so nothing else depends on the column being there.
+            ...(e.type === "Feed" && e.feedKind === "Breast" && e.nursingSession
+              ? { nursing_session: e.nursingSession }
+              : {}),
             meal_notes:
               e.type === "Feed" && e.feedKind === "Solid"
                 ? e.mealNotes || null
@@ -1364,6 +1439,15 @@
           const k = { Sleep: "sleep", Feed: "feed", Diaper: "diaper", Weight: "feed" }[type] || "meds";
           return `<span class="ico k-${k}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[type] || ICON_PATHS.Medicine}</svg></span>`;
         }
+        // The same line as HTML. A breastfeeding session gets its icon right after its type.
+        function timelineLineHtml(e) {
+          const text = timelineText(e),
+            sig = nursingSig(e),
+            who = e.recordedBy ? ` · ${e.recordedBy}` : "";
+          return sig && who && text.endsWith(who)
+            ? `${esc(text.slice(0, -who.length))}${sig}${esc(who)}`
+            : `${esc(text)}${sig}`;
+        }
         function timelineText(e) {
           const who = e.recordedBy ? ` · ${e.recordedBy}` : "";
           if (e.type === "Sleep") {
@@ -1373,7 +1457,7 @@
           }
           if (e.type === "Feed") {
             if (e.feedKind === "Breast")
-              return `Breast milk${e.mealSize ? `, ${e.mealSize.toLowerCase()}` : ""}${who}`;
+              return `Breast milk${nursingWord(e) ? `, ${nursingWord(e).toLowerCase()}` : ""}${who}`;
             return (e.feedKind || "Liquid") === "Solid"
               ? `${feedLabel(e)}${who}`
               : `Bottle, ${displayMilk(e.amount)}${who}`;
@@ -1406,7 +1490,7 @@
               day = d;
               html += `<div class="tl-day">${esc(dateShort(e.startTime))}</div>`;
             }
-            html += `<button class="tl-row" type="button" data-panel-event-id="${esc(e.id)}"><span class="tl-time">${esc(clock(e.startTime))}</span>${ico(e.type)}<span class="tl-text">${esc(timelineText(e))}</span></button>`;
+            html += `<button class="tl-row" type="button" data-panel-event-id="${esc(e.id)}"><span class="tl-time">${esc(clock(e.startTime))}</span>${ico(e.type)}<span class="tl-text">${timelineLineHtml(e)}</span></button>`;
           }
           if (!rows.length)
             html += '<div class="empty">Nothing logged in the last 24 hours.</div>';
@@ -1617,7 +1701,7 @@
           return `${n} ${n === 1 ? one : many}`;
         }
         function eventButton(e, label, timeText) {
-          return `<button class="panel-event" type="button" data-panel-event-id="${esc(e.id)}"><span>${esc(label)}</span><span class="panel-event-time">${esc(timeText || clock(e.startTime))}</span></button>`;
+          return `<button class="panel-event" type="button" data-panel-event-id="${esc(e.id)}"><span>${esc(label)}${nursingSig(e)}</span><span class="panel-event-time">${esc(timeText || clock(e.startTime))}</span></button>`;
         }
         function bindPanelEvents() {
           document.querySelectorAll("[data-panel-event-id]").forEach(
@@ -2411,7 +2495,7 @@
         };
 
         function setFeedKind(kind) {
-          feedKind = hasFeedSize(kind) ? kind : "Liquid";
+          feedKind = ["Breast", "Solid"].includes(kind) ? kind : "Liquid";
           document
             .querySelectorAll("[data-feed-kind]")
             .forEach((b) =>
@@ -2422,9 +2506,14 @@
             feedKind !== "Liquid",
           );
           $("sizedFeedFields").classList.toggle("hidden", !hasFeedSize(feedKind));
+          $("nursingFields").classList.toggle("hidden", feedKind !== "Breast");
           $("mealNotesField").classList.toggle("hidden", feedKind !== "Solid");
-          $("mealSizeLabel").textContent =
-            feedKind === "Breast" ? "Feed size" : "Meal size";
+        }
+        // The session type is never filled in ahead of time or remembered from the last
+        // feed: whoever is logging picks one each time.
+        function setNursingSession(key) {
+          nursingSession = nursingLevel(key) ? key : "";
+          renderNursingOptions("nursingSessions", nursingSession);
         }
         function setMealSize(size) {
           mealSize = ["Small", "Medium", "Large"].includes(size)
@@ -2444,6 +2533,7 @@
           $("mealNotes").value = "";
           setFeedKind(feedKind);
           setMealSize(mealSize);
+          setNursingSession("");
           $("feedTime").value = localInput();
           setWhen("feed", 0);
           openModal("feedModal");
@@ -2455,6 +2545,10 @@
         document
           .querySelectorAll("[data-meal-size]")
           .forEach((b) => (b.onclick = () => setMealSize(b.dataset.mealSize)));
+        $("nursingSessions").onclick = (ev) => {
+          const b = ev.target.closest("[data-nursing]");
+          if (b) setNursingSession(b.dataset.nursing);
+        };
         $("feedMinus").onclick = () => {
           $("feedAmount").value = Math.max(
             0.5,
@@ -2480,6 +2574,7 @@
           let amount = null,
             unit = "",
             notes = "";
+          if (feedKind === "Breast" && !nursingSession) return showToast(NURSING_PICK, true);
           if (feedKind === "Liquid") {
             amount = Number($("feedAmount").value);
             if (!Number.isFinite(amount) || amount <= 0)
@@ -2490,7 +2585,7 @@
             notes = $("mealNotes").value.trim();
           }
           localStorage.setItem(LS.feedKind, feedKind);
-          localStorage.setItem(LS.mealSize, mealSize);
+          if (feedKind === "Solid") localStorage.setItem(LS.mealSize, mealSize);
           const e = {
             id: makeId(),
             babyId: state.selectedBabyId,
@@ -2505,6 +2600,7 @@
             details: "",
             feedKind,
             mealSize: hasFeedSize(feedKind) ? mealSize : "",
+            nursingSession: feedKind === "Breast" ? nursingSession : "",
             mealNotes: feedKind === "Solid" ? notes : "",
           };
           state.events.unshift(e);
@@ -2526,7 +2622,7 @@
           } catch (err) {
             state.events = state.events.filter((x) => x.id !== e.id);
             render();
-            showToast(err.message, true);
+            showToast(nursingSaveError(err), true);
           }
         };
 
@@ -4173,21 +4269,31 @@
                   ? `${clock(e.startTime)}–${endClock(e)} · ${duration(minutesBetween(e.startTime, e.endTime))}`
                   : `Started ${clock(e.startTime)} · sleeping`
                 : e.type === "Feed"
-                  ? `${e.feedKind === "Breast" ? e.mealSize || "Feed" : feedLabel(e)} · ${e.recordedBy}`
+                  ? `${e.feedKind === "Breast" ? nursingWord(e) || "Feed" : feedLabel(e)} · ${e.recordedBy}`
                   : e.type === "Diaper"
                     ? `${diaperWithEmoji(e.details) || e.details || "Diaper"} · ${e.recordedBy}`
                     : `${e.medicine} · ${e.amount} ${e.unit}`;
-          return `<button class="history-row" data-id="${e.id}">${ico(e.type)}<span><span class="history-name">${esc(e.type === "Medicine" ? e.medicine : e.type === "Feed" ? ((e.feedKind || "Liquid") === "Solid" ? "Meal" : e.feedKind === "Breast" ? "Breast milk" : "Bottle") : e.type)}</span><br><span class="history-detail">${esc(detail)}</span>${isFutureEvent(e) ? '<span class="future-tag">Future time · tap to fix</span>' : ""}</span><span class="history-time">${esc(dateShort(e.startTime))}<br>${esc(clock(e.startTime))}</span></button>`;
+          return `<button class="history-row" data-id="${e.id}">${ico(e.type)}<span><span class="history-name">${esc(e.type === "Medicine" ? e.medicine : e.type === "Feed" ? ((e.feedKind || "Liquid") === "Solid" ? "Meal" : e.feedKind === "Breast" ? "Breast milk" : "Bottle") : e.type)}</span><br><span class="history-detail">${nursingSig(e) ? `${esc(nursingWord(e))}${nursingSig(e)}${esc(` · ${e.recordedBy}`)}` : esc(detail)}</span>${isFutureEvent(e) ? '<span class="future-tag">Future time · tap to fix</span>' : ""}</span><span class="history-time">${esc(dateShort(e.startTime))}<br>${esc(clock(e.startTime))}</span></button>`;
         }
         function renderEventFeedFields() {
           const kind = $("eventFeedKind").value;
           $("eventLiquidFields").classList.toggle("hidden", kind !== "Liquid");
           $("eventSizedFields").classList.toggle("hidden", !hasFeedSize(kind));
+          $("eventNursingFields").classList.toggle("hidden", kind !== "Breast");
           $("eventMealNotesField").classList.toggle("hidden", kind !== "Solid");
-          $("eventMealSizeLabel").textContent =
-            kind === "Breast" ? "Feed size" : "Meal size";
         }
         $("eventFeedKind").onchange = renderEventFeedFields;
+        // The size on a breast milk entry from before the session types, or "".
+        const earlierSize = (e) =>
+          e && e.type === "Feed" && e.feedKind === "Breast" && !e.nursingSession ? e.mealSize || "" : "";
+        function setEventNursing(key) {
+          eventNursing = nursingLevel(key) ? key : "";
+          renderNursingOptions("eventNursingSessions", eventNursing);
+        }
+        $("eventNursingSessions").onclick = (ev) => {
+          const b = ev.target.closest("[data-nursing]");
+          if (b) setEventNursing(b.dataset.nursing);
+        };
         function openEventOrSleep(e) {
           closeModal("historyModal");
           if (e.type === "Sleep") return openSleepEdit(e);
@@ -4202,8 +4308,14 @@
             $("feedEditFields").classList.remove("hidden");
             $("eventFeedKind").value = e.feedKind || "Liquid";
             $("eventFeedAmount").value = e.amount ?? "";
-            $("eventMealSize").value = e.mealSize || "Medium";
+            $("eventMealSize").value = (e.feedKind === "Solid" && e.mealSize) || "Medium";
             $("eventMealNotes").value = e.mealNotes || "";
+            setEventNursing(e.nursingSession);
+            // An earlier entry keeps its size unless a session type is picked for it here.
+            $("eventNursingEarlier").textContent = earlierSize(e)
+              ? `Logged as ${earlierSize(e)}, before session types. It stays that way unless you pick one.`
+              : "";
+            $("eventNursingEarlier").classList.toggle("hidden", !earlierSize(e));
             renderEventFeedFields();
           } else if (e.type === "Diaper") {
             $("diaperEditFields").classList.remove("hidden");
@@ -4224,7 +4336,10 @@
           if (isFutureTime(start)) return showToast(futureTimeMessage(start), true);
           const p = { baby_id: babyId, start_time: start };
           if (editingEvent.type === "Feed") {
-            const kind = $("eventFeedKind").value;
+            const kind = $("eventFeedKind").value,
+              // Clears a session type when the entry stops being breast milk. Left out
+              // otherwise, so bottles and meals never depend on the column being there.
+              noSession = editingEvent.nursingSession ? { nursing_session: null } : {};
             if (kind === "Liquid") {
               const n = Number($("eventFeedAmount").value);
               if (!Number.isFinite(n) || n <= 0)
@@ -4236,18 +4351,30 @@
                 meal_size: null,
                 meal_notes: null,
                 medicine: null,
+                ...noSession,
+              });
+            } else if (kind === "Breast") {
+              const earlier = earlierSize(editingEvent);
+              if (!eventNursing && !earlier) return showToast(NURSING_PICK, true);
+              Object.assign(p, {
+                feed_kind: "Breast",
+                amount: null,
+                unit: null,
+                // Picking a session type replaces an earlier size; otherwise the size stays.
+                meal_size: eventNursing ? null : earlier,
+                meal_notes: null,
+                medicine: null,
+                ...(eventNursing ? { nursing_session: eventNursing } : {}),
               });
             } else {
               Object.assign(p, {
-                feed_kind: kind === "Breast" ? "Breast" : "Solid",
+                feed_kind: "Solid",
                 amount: null,
                 unit: null,
                 meal_size: $("eventMealSize").value,
-                meal_notes:
-                  kind === "Solid"
-                    ? $("eventMealNotes").value.trim() || null
-                    : null,
+                meal_notes: $("eventMealNotes").value.trim() || null,
                 medicine: null,
+                ...noSession,
               });
             }
           } else if (editingEvent.type === "Diaper") {
@@ -4271,6 +4398,7 @@
               details: p.details ?? editingEvent.details,
               feedKind: p.feed_kind ?? editingEvent.feedKind,
               mealSize: p.meal_size ?? "",
+              nursingSession: p.nursing_session ?? "",
               mealNotes: p.meal_notes ?? "",
             });
           } else state.events = state.events.filter((x) => x.id !== id);
@@ -4286,7 +4414,7 @@
             showToast("Changes saved");
             await loadEvents();
           } catch (err) {
-            showToast(err.message, true);
+            showToast(nursingSaveError(err), true);
           }
         };
         $("deleteEvent").onclick = async () => {
