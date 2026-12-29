@@ -8,7 +8,7 @@ Needs: pip install playwright, and Chrome at /usr/bin/google-chrome
 """
 import asyncio, sys
 from playwright.async_api import async_playwright
-from harness import check, failed, open_page, baby, utc
+from harness import check, failed, open_page, open_insights, toggle, tiles, baby, utc
 
 # Clark, Thu Dec 24, 10:34 AM. Two entries from before the session types: breast milk logged
 # as Medium at 8:00 AM, and a 3 oz bottle at 9:00 AM.
@@ -126,6 +126,30 @@ async def run(path, shots):
         await settle(); await page.click('#feedQuick'); await page.click('[data-feed-kind="Liquid"]'); await page.click('#saveFeed'); await page.wait_for_timeout(300)
         check('no column yet: bottles still save', await toast(), 'Bottle saved')
         check('no script errors', page.errs, [])
+        await page.context.close()
+
+        # ---- 6. Insights on the first day of session types: two entries logged by size (Small at
+        # 7:30 AM, Medium at 8:00 AM), a 3 oz bottle, then a Substantial and an Extended session.
+        mixed = '[' + ','.join([
+            f"R('o1','Feed','{utc('2026-12-24', '7:30 AM')}',{{feed_kind:'Breast',meal_size:'Small'}})",
+            f"R('o2','Feed','{utc('2026-12-24', '8:00 AM')}',{{feed_kind:'Breast',meal_size:'Medium'}})",
+            f"R('b1','Feed','{utc('2026-12-24', '9:00 AM')}',{{feed_kind:'Liquid',amount:3,unit:'oz'}})",
+            f"R('n1','Feed','{utc('2026-12-24', '9:30 AM')}',{{feed_kind:'Breast',nursing_session:'Substantial'}})",
+            f"R('n2','Feed','{utc('2026-12-24', '10:00 AM')}',{{feed_kind:'Breast',nursing_session:'Extended'}})",
+        ]) + ']'
+        page = await open_page(b, path, mixed, NOW, '[' + baby('baby1', 'Clark', '2026-12-10') + ']', size=(390, 844))
+        await open_insights(page); await toggle(page, 'feed')
+        check('insights: only the entries logged by size carry an estimate; sessions and bottles are not added to it', (await tiles(page, 'feed'))[2:],
+              ['Nursing = 4 sessions (2 by size · est. 2.5–4 oz)', 'Bottle = 1 feed (3 oz, measured)'])
+        check('insights: the breakdown gives the sized entries a row of their own, without an icon', await page.evaluate("""[...document.querySelectorAll('#accBody-feed .nb-row')].map(r => {
+            const t = r.querySelector('.nb-track').getBoundingClientRect().width, i = r.querySelector('.nb-track i');
+            return [r.children[1].innerText, r.querySelectorAll('.sig i').length, i.className, Math.round(i.getBoundingClientRect().width / t * 100), r.querySelector('b').innerText]; })"""),
+              [['Brief', 4, 'c-n1', 0, '0'], ['Light', 4, 'c-n2', 0, '0'], ['Substantial', 4, 'c-n3', 25, '1'], ['Extended', 4, 'c-n4', 25, '1'], ['By size', 0, 'c-nold', 50, '2']])
+        check('insights: with no earlier days to chart, the notes still say what is measured',
+              [await page.inner_text('#accBody-feed .empty-note'), await page.inner_text('#accBody-feed .note-line'), 'original estimates: Small 0.5–1.5 oz · Medium 2–2.5 oz · Large 3–4 oz' in await page.inner_text('#accBody-feed > .fine')],
+              ['No feeds were logged in these days.', 'Breastfeeding types describe the nursing seen, not how much milk was taken. Only bottles are measured.', True])
+        if shots: await page.locator('#accBody-feed').screenshot(path=f'{shots}/nursing-insights-first-day.png')
+        check('insights: no script errors', page.errs, [])
         await b.close()
     print('\n' + (f'{len(failed)} FAILED: ' + '; '.join(failed) if failed else 'ALL PASS'))
 

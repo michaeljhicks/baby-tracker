@@ -13,10 +13,11 @@ from harness import check, failed, open_page, open_insights, glance, cards, tile
 # Clark: nine days with the same routine, Dec 16 to Dec 24, then today (Fri Dec 25, 4:16 PM).
 #   Every day: asleep 12:00-6:00 AM, 9:00-11:00 AM, 1:00-3:00 PM, 8:00-11:00 PM = 13h, awake 11h.
 #   Dec 22 has one more nap, 4:00-5:00 PM = 14h asleep.
-#   Feeds: breast milk at 7:00 AM, 11:30 AM, 3:30 PM (all Medium; today Small, Medium, Large);
-#          a 3 oz bottle at 6:30 PM and 11:30 PM.
-#   Breast milk is estimated by size: Small 0.5-1.5 oz, Medium 2-2.5 oz, Large 3-4 oz. So three
-#   Medium feeds are "about 6-7.5 oz", and today's three are 0.5+2+3 to 1.5+2.5+4 = "about 5.5-8 oz".
+#   Feeds: breast milk at 7:00 AM, 11:30 AM, 3:30 PM; a 3 oz bottle at 6:30 PM and 11:30 PM.
+#   Up to Dec 20 breast milk was logged by size, all Medium. Those entries keep the estimate they
+#   were logged with (Small 0.5-1.5 oz, Medium 2-2.5 oz, Large 3-4 oz), so three are "est. 6-7.5 oz".
+#   From Dec 21 it is logged by session type, which is never given a volume:
+#   Light, Substantial, Substantial each day; today Brief, Substantial, Extended.
 #   Diapers: wet 7:30 AM, wet 12:00 PM, dirty 4:30 PM, wet and dirty 9:00 PM.
 #   Vitamin D, 1 mL, at 8:00 AM.
 #   Today so far: the first three sleeps, asleep again since 4:00 PM, and the entries up to now.
@@ -35,8 +36,10 @@ def clark_rows(first=date(2026, 12, 16), extra_diapers=0):
         for a, z in sleeps:
             add(f"S('ID','{utc(day, a)}','{utc(day, z)}')")
         if today: add(f"S('ID','{utc(day, '4:00 PM')}')")
-        for at, size in zip(['7:00 AM', '11:30 AM', '3:30 PM'], ['Small', 'Medium', 'Large'] if today else ['Medium'] * 3):
-            add(f"R('ID','Feed','{utc(day, at)}',{{feed_kind:'Breast',meal_size:'{size}'}})")
+        typed = on >= date(2026, 12, 21)
+        kinds = ['Brief', 'Substantial', 'Extended'] if today else ['Light', 'Substantial', 'Substantial'] if typed else ['Medium'] * 3
+        for at, kind in zip(['7:00 AM', '11:30 AM', '3:30 PM'], kinds):
+            add(f"R('ID','Feed','{utc(day, at)}',{{feed_kind:'Breast',{'nursing_session' if typed else 'meal_size'}:'{kind}'}})")
         for at in ([] if today else ['6:30 PM', '11:30 PM']):
             add(f"R('ID','Feed','{utc(day, at)}',{{feed_kind:'Liquid',amount:3,unit:'oz',recorded_by:'Michael'}})")
         for at, kind in [('7:30 AM', 'Wet'), ('12:00 PM', 'Wet')] + ([] if today else [('4:30 PM', 'Dirty'), ('9:00 PM', 'Both')]):
@@ -131,44 +134,46 @@ async def run(path, shots):
         # ---- 3. more than one section open; they stay open when the numbers refresh
         await toggle(page, 'feed')
         check('sections: two open at once', await page.evaluate("[...document.querySelectorAll('.acc.open')].map(a => a.dataset.section)"), ['sleep', 'feed'])
-        check('feeding: three cards, then nursing and bottle, for the past 24 hours', await tiles(page, 'feed'), [
-            'Total feeds = 5', 'Est. total milk = 11.5–14 oz', 'Avg. interval = 5h 15m',
-            'Nursing = 3 feeds (Est. 5.5–8 oz)', 'Bottle = 2 feeds (6 oz)'])
+        check('feeding: the tiles for the past 24 hours: nursing counted and not measured, bottles measured', await tiles(page, 'feed'), [
+            'Total feeds = 5', 'Avg. interval = 5h 15m', 'Nursing = 3 sessions (Not measured)', 'Bottle = 2 feeds (6 oz, measured)'])
         feed_text = await page.inner_text('#accBody-feed')
-        check('feeding: no last feed, no start time, no second chart', ['Last feed' in feed_text, 'since' in feed_text, 'BOTTLE VOLUME' in feed_text.upper(), await page.locator('#accBody-feed .plot').count(), await page.locator('#accBody-feed .sub-head').all_inner_texts()],
-              [False, False, False, 1, ['PAST 24 HOURS', 'EST. MILK BY DAY (OZ)\nDec 18 – Dec 24']])
-        check('feeding: milk by day', (await bars('feedDays'))[-3:], [
-            'Tue, Dec 22 · est. 12–13.5 oz · 5 feeds · 3 nursing (est. 6–7.5 oz), 2 bottle (6 oz)', 'Wed, Dec 23 · est. 12–13.5 oz · 5 feeds · 3 nursing (est. 6–7.5 oz), 2 bottle (6 oz)',
-            'Thu, Dec 24 · est. 12–13.5 oz · 5 feeds · 3 nursing (est. 6–7.5 oz), 2 bottle (6 oz)'])
-        # A day is 6 oz of bottles and 6-7.5 oz of nursing on a 0-15 oz scale: the bottle is 40% of the
-        # plot, nursing is solid to 80% (the low estimate) and faded to 90% (the high one).
+        check('feeding: no last feed, no start time, no estimated total, no second chart', ['Last feed' in feed_text, 'since' in feed_text, 'total milk' in feed_text.lower(), await page.locator('#accBody-feed .plot').count(), await page.locator('#accBody-feed .sub-head').all_inner_texts()],
+              [False, False, False, 1, ['PAST 24 HOURS', 'BREASTFEEDING SESSIONS\nPast 24 hours', 'FEEDS BY DAY\nDec 18 – Dec 24']])
+        # each row of the breakdown: [name, bars lit in its icon, colour, width of its bar in % of the track, count]
+        check('feeding: the sessions of the past 24 hours by type, each with its icon and its share', await page.evaluate("""[...document.querySelectorAll('#accBody-feed .nb-row')].map(r => {
+            const t = r.querySelector('.nb-track').getBoundingClientRect().width, i = r.querySelector('.nb-track i');
+            return [r.children[1].innerText, r.querySelectorAll('.sig i.on').length, i.className, Math.round(i.getBoundingClientRect().width / t * 100), r.querySelector('b').innerText]; })"""),
+              [['Brief', 1, 'c-n1', 33, '1'], ['Light', 2, 'c-n2', 0, '0'], ['Substantial', 3, 'c-n3', 33, '1'], ['Extended', 4, 'c-n4', 33, '1']])
+        check('feeding: feeds by day, by session type from Dec 21 and by the size logged before that', [(await bars('feedDays'))[0]] + (await bars('feedDays'))[-2:], [
+            'Fri, Dec 18 · 5 feeds · 3 nursing (3 by size, est. 6–7.5 oz), 2 bottle (6 oz)',
+            'Wed, Dec 23 · 5 feeds · 3 nursing (1 light, 2 substantial), 2 bottle (6 oz)',
+            'Thu, Dec 24 · 5 feeds · 3 nursing (1 light, 2 substantial), 2 bottle (6 oz)'])
+        # A day is five feeds on a 0-6 scale. Each segment is "colour to height in % of the plot".
         shape = lambda: page.evaluate("""() => { const plot = document.querySelector('#accBody-feed .plot').getBoundingClientRect(),
-            up = y => Math.round((plot.bottom - y) / plot.height * 100);
-            return [[...document.querySelectorAll('#accBody-feed .plot .gl span')].map(s => s.innerText),
-              [...[...document.querySelectorAll('[data-chart="feedDays"]')].pop().querySelectorAll('i')].map(i => i.className + ' to ' + up(i.getBoundingClientRect().top)),
+            up = y => Math.round((plot.bottom - y) / plot.height * 100), cols = [...document.querySelectorAll('[data-chart="feedDays"]')],
+            segs = c => [...c.querySelectorAll('i')].map(i => i.className + ' to ' + up(i.getBoundingClientRect().top));
+            return [[...document.querySelectorAll('#accBody-feed .plot .gl span')].map(s => s.innerText), segs(cols[0]), segs(cols[cols.length - 1]),
               up(document.querySelector('#accBody-feed .plot .ref').getBoundingClientRect().bottom)]; }""")
-        check('feeding: the bars are ounces, bottle then nursing, faded between the low and high estimate; the average sits mid-range',
-              await shape(), [['0', '5', '10', '15'], ['c-bottle to 40', 'c-breast to 80', 'c-breast-range to 90'], 85])
+        check('feeding: the bars count feeds: nursing at the bottom (by size, or lighter to darker by type), bottles on top; the average is marked',
+              await shape(), [['0', '2', '4', '6'], ['c-nold to 50', 'c-bottle to 83'], ['c-n2 to 17', 'c-n3 to 50', 'c-bottle to 83'], 83])
         day = lambda: page.evaluate("[...document.querySelector('#accBody-feed .chart-tip').children].map(r => r.innerText.replace(/\\s*\\n\\s*/g, ' | '))")
         check('feeding: the newest day is broken down under the chart to begin with', [await day(), await page.locator('[data-chart="feedDays"].sel').get_attribute('data-key')],
-              [['Thu, Dec 24 · est. 12–13.5 oz · 5 feeds', 'Nursing | 3 feeds · est. 6–7.5 oz', 'Bottle | 2 feeds · 6 oz'], '2026-12-24'])
+              [['Thu, Dec 24 · 5 feeds', 'Brief | 0 sessions', 'Light | 1 session', 'Substantial | 2 sessions', 'Extended | 0 sessions', 'Nursing, by size | 0 feeds', 'Bottle | 2 feeds · 6 oz'], '2026-12-24'])
         await page.click('[data-chart="feedDays"] >> nth=0'); await page.wait_for_timeout(100)
-        check('feeding: tapping a bar breaks down that day instead', [(await day())[0], await page.locator('[data-chart="feedDays"].sel').get_attribute('data-key')], ['Fri, Dec 18 · est. 12–13.5 oz · 5 feeds', '2026-12-18'])
-        check('feeding: the day\'s rows carry the chart\'s colours, so the key names only the average', [await page.evaluate("[...document.querySelectorAll('#accBody-feed .tip-row .key')].map(k => k.className.replace('key ', ''))"), flat(await page.inner_text('#accBody-feed .legend'))],
-              [['c-breast', 'c-bottle'], 'Average est. 12–13.5 oz over 7 days'])
-        check('feeding: a note says the nursing volumes are estimates and, without a tap, what each size counts as',
+        check('feeding: tapping a bar breaks down that day instead; an earlier day keeps the estimate it was logged with', [await day(), await page.locator('[data-chart="feedDays"].sel').get_attribute('data-key')],
+              [['Fri, Dec 18 · 5 feeds', 'Brief | 0 sessions', 'Light | 0 sessions', 'Substantial | 0 sessions', 'Extended | 0 sessions', 'Nursing, by size | 3 feeds · est. 6–7.5 oz', 'Bottle | 2 feeds · 6 oz'], '2026-12-18'])
+        check('feeding: the day\'s rows carry the chart\'s colours and the type icons, so the key names only the average',
+              [await page.evaluate("[...document.querySelectorAll('#accBody-feed .tip-row')].map(r => r.querySelector('.key').className.replace('key ', '') + ':' + r.querySelectorAll('.sig i.on').length)"), flat(await page.inner_text('#accBody-feed .legend'))],
+              [['c-n1:1', 'c-n2:2', 'c-n3:3', 'c-n4:4', 'c-nold:0', 'c-bottle:0'], 'Average 5 feeds a day over 7 days'])
+        check('feeding: the notes say what is measured, and that entries logged by size keep their estimates',
               [await page.inner_text('#accBody-feed .note-line'), await page.inner_text('#accBody-feed > .fine'), await page.locator('#accBody-feed button:not(.col)').count()],
-              ['Nursing volumes are estimates based on logged feeding sizes; the lighter green is the range.',
-               'Nursing sizes: Small 0.5–1.5 oz · Medium 2–2.5 oz · Large 3–4 oz per feed. Bottles are measured, not estimated.', 0])
+              ['Breastfeeding types describe the nursing seen, not how much milk was taken. Only bottles are measured.',
+               'Entries logged by size, before the session types, keep their original estimates: Small 0.5–1.5 oz · Medium 2–2.5 oz · Large 3–4 oz per feed.', 0])
         check('feeding: the section\'s one-line summary shows only while it is closed', await page.evaluate("['feed', 'weight'].map(k => getComputedStyle(document.getElementById('accSum-' + k)).display)"), ['none', 'block'])
         await page.evaluate("localStorage.setItem('bt3.milkUnit', 'mL')"); await page.clock.fast_forward('00:11'); await page.wait_for_timeout(150)
-        check('feeding: the amounts follow the unit chosen in Settings', (await tiles(page, 'feed'))[1:2] + (await tiles(page, 'feed'))[3:] + (await day())[1:],
-              ['Est. total milk = 340–414 mL', 'Nursing = 3 feeds (Est. 163–237 mL)', 'Bottle = 2 feeds (177 mL)', 'Nursing | 3 feeds · est. 177–222 mL', 'Bottle | 2 feeds · 177 mL'])
-        check('feeding: so do the chart, its scale and its average',
-              [(await page.locator('#accBody-feed .sub-head').all_inner_texts())[1], (await day())[0], (await shape())[0], (await shape())[1:], flat(await page.inner_text('#accBody-feed .legend')), await page.inner_text('#accBody-feed > .fine')],
-              ['EST. MILK BY DAY (ML)\nDec 18 – Dec 24', 'Fri, Dec 18 · est. 355–399 mL · 5 feeds', ['0', '100', '200', '300', '400'],
-               [['c-bottle to 44', 'c-breast to 89', 'c-breast-range to 100'], 94], 'Average est. 355–399 mL over 7 days',
-               'Nursing sizes: Small 15–44 mL · Medium 59–74 mL · Large 89–118 mL per feed. Bottles are measured, not estimated.'])
+        check('feeding: the amounts follow the unit chosen in Settings; counts do not change', [(await tiles(page, 'feed'))[2:], (await day())[5:], await page.inner_text('#accBody-feed > .fine'), (await shape())[0]],
+              [['Nursing = 3 sessions (Not measured)', 'Bottle = 2 feeds (177 mL, measured)'], ['Nursing, by size | 3 feeds · est. 177–222 mL', 'Bottle | 2 feeds · 177 mL'],
+               'Entries logged by size, before the session types, keep their original estimates: Small 15–44 mL · Medium 59–74 mL · Large 89–118 mL per feed.', ['0', '2', '4', '6']])
         await page.evaluate("localStorage.setItem('bt3.milkUnit', 'oz')")
         await page.clock.fast_forward('00:25'); await page.wait_for_timeout(150)   # the page refreshes every 10 seconds
         check('sections: still open after the clock ticks, and the tap is remembered',
