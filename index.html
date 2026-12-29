@@ -173,6 +173,7 @@
       .key { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; }
       .c-asleep { background: var(--v-asleep); } .c-awake { background: var(--v-awake); } .c-na { background: var(--v-na); }
       .c-breast { background: var(--v-breast); } .c-bottle { background: var(--v-bottle); } .c-meal { background: var(--v-meal); }
+      .c-breast-range { background: rgba(21, 138, 108, 0.38); } /* --v-breast, faded: between the low and high nursing estimate */
       .c-wet { background: var(--v-wet); } .c-dirty { background: var(--v-dirty); } .c-both { background: var(--v-both); }
       .metric-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
       .metric { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); text-align: left; }
@@ -228,8 +229,8 @@
       .tip-row { display: flex; align-items: center; gap: 8px; }
       .tip-row .key { margin: 0; border-radius: 3px; }
       .tip-row span:last-child { margin-left: auto; color: var(--muted); text-align: right; }
-      .note-btn { display: flex; align-items: flex-start; gap: 6px; width: 100%; min-height: 36px; margin-top: 6px; padding: 9px 0 0; border: 0; background: none; text-align: left; font-size: 12px; line-height: 1.4; color: var(--muted); }
-      .note-btn svg { flex-shrink: 0; margin-top: 1px; }
+      .note-line { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; padding: 9px 0 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
+      .note-line svg { flex-shrink: 0; margin-top: 1px; }
       .stats + .stats { margin-top: 8px; }
       /* A section's one-line summary is for when it is closed; open, the section speaks for itself. */
       .acc.open .acc-sum { display: none; }
@@ -2875,7 +2876,6 @@
           openSections: {},
           timeline: "last24",
           picked: {},
-          notes: {}, // which "how this is worked out" notes are showing
         };
         const htmlCache = {};
         // Only touch the page when something changed, so an open section does not
@@ -3464,56 +3464,96 @@
                 any("bottle") ? stat("Bottle", plural(c.bottle, "feed"), c.bottle ? displayMilk(c.oz) : "") : "",
                 any("meal") ? stat("Meals", plural(c.meal, "meal")) : "",
               );
-            html += subHead("Feeds by day", ctx.rangeText);
+            // The chart shows milk by volume. Bottles are measured; nursing is a range, so each
+            // bar is solid up to the low estimate and faded from there to the high one.
+            // With no volume to show at all (solid food only, or nursing saved without a size)
+            // it counts feeds instead.
+            const mL = (localStorage.getItem(LS.milk) || "oz") === "mL",
+              vol = (oz) => (mL ? oz * 29.5735 : oz),
+              high = (f) => f.oz + f.breastHigh,
+              byMilk = ctx.ready ? days.some((d) => high(d.feeds) > 0) : high(c) > 0 || !c.total,
+              ranged = ctx.ready ? days.some((d) => d.feeds.breastHigh > 0) : estimated;
+            html += subHead(
+              byMilk ? `${ranged ? "Est. milk" : "Milk"} by day (${mL ? "mL" : "oz"})` : "Feeds by day",
+              ctx.rangeText,
+            );
             if (!ctx.ready) return html + waitingNote();
-            const most = Math.max(0, ...days.map((d) => d.feeds.total));
-            if (!most) return html + `<div class="empty-note">No feeds were logged in these days.</div>`;
-            const scale = niceScale(most),
+            if (!days.some((d) => d.feeds.total))
+              return html + `<div class="empty-note">No feeds were logged in these days.</div>`;
+            const most = Math.max(...days.map((d) => (byMilk ? vol(high(d.feeds)) : d.feeds.total))),
+              scale = niceScale(most),
               line = (cls, name, text) =>
                 `<span class="tip-row"><i class="key ${cls}"></i><span>${name}</span><span>${esc(text)}</span></span>`,
-              feedsAnd = (n, extra) => `${plural(n, "feed")}${extra ? ` · ${extra}` : ""}`;
+              feedsAnd = (n, extra) => `${plural(n, "feed")}${extra ? ` · ${extra}` : ""}`,
+              // "est. 18–22 oz" for a day with nursing, "6 oz" for bottles only.
+              milkOf = (f) =>
+                f.breastHigh
+                  ? `est. ${milkRange(f.oz + f.breastLow, f.oz + f.breastHigh)}`
+                  : f.bottle
+                    ? displayMilk(f.oz)
+                    : "",
+              // The average is over whole days with milk logged. It is a range too; the
+              // dashed line sits in the middle of it and the key gives both ends.
+              fed = byMilk ? days.filter((d) => d.full && high(d.feeds) > 0) : [],
+              avgLow = mean(fed.map((d) => d.feeds.oz + d.feeds.breastLow)),
+              avgHigh = mean(fed.map((d) => high(d.feeds))),
+              tenth = (oz) => (mL ? oz : Math.round(oz * 10) / 10);
             html += barChart(
               "feedDays",
-              "Feeds by day",
+              byMilk ? "Milk by day" : "Feeds by day",
               days.map((d) => {
                 const f = d.feeds,
                   parts = [
                     f.breast && `${f.breast} nursing${nursed(f) ? ` (${nursed(f)})` : ""}`,
                     f.bottle && `${f.bottle} bottle (${displayMilk(f.oz)})`,
                     f.meal && plural(f.meal, "meal"),
-                  ].filter(Boolean);
+                  ].filter(Boolean),
+                  head = `${d.name}${byMilk && milkOf(f) ? ` · ${milkOf(f)}` : ""} · ${plural(f.total, "feed")}`;
                 return {
                   key: d.key,
                   label: d.label,
                   // One line, read out for the bar; the fuller version below is what shows on screen.
                   tip: d.tracked
-                    ? `${d.name} · ${plural(f.total, "feed")}${parts.length ? ` · ${parts.join(", ")}` : ""}`
+                    ? `${head}${parts.length ? ` · ${parts.join(", ")}` : ""}`
                     : `${d.name} · not tracked yet`,
                   detail: d.tracked
-                    ? `<b class="tip-title">${esc(`${d.name} · ${plural(f.total, "feed")}`)}</b>` +
+                    ? `<b class="tip-title">${esc(head)}</b>` +
                       (any("breast") ? line("c-breast", "Nursing", feedsAnd(f.breast, nursed(f))) : "") +
                       (any("bottle") ? line("c-bottle", "Bottle", feedsAnd(f.bottle, f.bottle ? displayMilk(f.oz) : "")) : "") +
                       (any("meal") ? line("c-meal", "Meals", String(f.meal)) : "")
                     : "",
-                  parts: [
-                    ["c-breast", f.breast],
-                    ["c-bottle", f.bottle],
-                    ["c-meal", f.meal],
-                  ],
+                  parts: byMilk
+                    ? [
+                        ["c-bottle", vol(f.oz)],
+                        ["c-breast", vol(f.breastLow)],
+                        ["c-breast-range", vol(f.breastHigh - f.breastLow)],
+                      ]
+                    : [
+                        ["c-breast", f.breast],
+                        ["c-bottle", f.bottle],
+                        ["c-meal", f.meal],
+                      ],
                 };
               }),
               scale.max,
               scale.ticks.map((t) => ({ v: t, label: String(t) })),
-              { startOnLast: true },
+              {
+                startOnLast: true,
+                ref: fed.length
+                  ? {
+                      v: vol((avgLow + avgHigh) / 2),
+                      label: `Average ${avgHigh > avgLow ? "est. " : ""}${milkRange(tenth(avgLow), tenth(avgHigh))} over ${plural(fed.length, "day")}`,
+                    }
+                  : null,
+              },
             );
             if (any("breast"))
               html +=
-                `<button type="button" class="note-btn" data-note="feed" aria-expanded="${!!insights.notes.feed}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg><span>Nursing volumes are estimates based on logged feeding sizes.</span></button>` +
-                (insights.notes.feed
-                  ? `<p class="fine">${Object.entries(BREAST_OZ)
-                      .map(([size, [low, high]]) => `${size} ${milkRange(low, high)}`)
-                      .join(" · ")} per feed. Bottles are measured, not estimated.</p>`
-                  : "");
+                // Always on show: what the estimate is, then what each size counts as.
+                `<div class="note-line"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg><span>Nursing volumes are estimates based on logged feeding sizes${byMilk ? "; the lighter green is the range" : ""}.</span></div>` +
+                `<p class="fine">Nursing sizes: ${Object.entries(BREAST_OZ)
+                  .map(([size, [low, high]]) => `${size} ${milkRange(low, high)}`)
+                  .join(" · ")} per feed. Bottles are measured, not estimated.</p>`;
             return html;
           },
 
@@ -3767,10 +3807,6 @@
           if ((el = hit("[data-tl]"))) {
             insights.timeline = el.dataset.tl;
             delete insights.picked.tl;
-            return renderInsights();
-          }
-          if ((el = hit("[data-note]"))) {
-            insights.notes[el.dataset.note] = !insights.notes[el.dataset.note];
             return renderInsights();
           }
           if (hit("[data-retry]")) return loadInsights();
