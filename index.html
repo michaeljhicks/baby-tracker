@@ -189,7 +189,20 @@
       .key { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; }
       .c-asleep { background: var(--v-asleep); } .c-awake { background: var(--v-awake); } .c-na { background: var(--v-na); }
       .c-breast { background: var(--v-breast); } .c-bottle { background: var(--v-bottle); } .c-meal { background: var(--v-meal); }
-      .c-breast-range { background: rgba(21, 138, 108, 0.38); } /* --v-breast, faded: between the low and high nursing estimate */
+      /* Breastfeeding by session type: one green, lighter to darker from Brief to Extended.
+         Striped is for breast milk entries logged by size, before the session types. */
+      .c-n1 { background: #b5ddcf; } .c-n2 { background: #7cc4ad; } .c-n3 { background: #42a688; } .c-n4 { background: var(--v-breast); }
+      .c-nold { background: repeating-linear-gradient(135deg, #93a69d 0 3px, #c3cec8 3px 6px); }
+      /* Sessions by type: icon, name, share of the sessions, count. */
+      .nb { display: grid; gap: 8px; padding: 2px 0 6px; }
+      .nb-row { display: grid; grid-template-columns: 24px 88px minmax(0, 1fr) 22px; align-items: center; gap: 10px; font-size: 14px; }
+      .nb-track { height: 6px; overflow: hidden; border-radius: 3px; background: var(--seg); }
+      .nb-track i { display: block; height: 100%; border-radius: 3px; }
+      .nb-row b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+      .tip-row .sig.sm { margin-left: 7px; }
+      .sig.md { height: 15px; }
+      .sig.md i { width: 4px; margin-left: 2px; border-radius: 2px; }
+      .sig.md i:first-child { margin-left: 0; }
       .c-wet { background: var(--v-wet); } .c-dirty { background: var(--v-dirty); } .c-both { background: var(--v-both); }
       .metric-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
       .metric { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); text-align: left; }
@@ -1632,9 +1645,12 @@
         function last24OfType(type) {
           return pointsIn(state.events, type, last24Window());
         }
-        // Breast milk is logged by size, not measured. These are the family's own
-        // estimates for each size, in ounces. They are always shown as a range
-        // ("about 6–7.5 oz"), never as one number, and never added to bottle volume.
+        // Only bottles are measured. A breastfeeding session has a type (see NURSING),
+        // which says what the nursing looked like and is never turned into ounces.
+        //
+        // Breast milk entries from before the session types were logged by size
+        // instead. They keep the family's original estimate for each size, in ounces,
+        // always shown as a range ("est. 6–7.5 oz") and only ever for those entries.
         const BREAST_OZ = { Small: [0.5, 1.5], Medium: [2, 2.5], Large: [3, 4] };
         function feedCounts(feeds) {
           const c = {
@@ -1643,19 +1659,25 @@
             bottle: 0,
             meal: 0,
             oz: 0, // measured: bottles only
-            breastLow: 0,
-            breastHigh: 0,
-            breastUnsized: 0, // breast milk feeds saved without a size: not estimated
+            types: Object.fromEntries(NURSING.map((n) => [n.key, 0])), // sessions of each type
+            earlier: 0, // breast milk entries with no session type
+            earlierLow: 0,
+            earlierHigh: 0,
+            earlierUnsized: 0, // of those, saved without a size either: not estimated
           };
           for (const e of feeds) {
             const kind = e.feedKind || "Liquid";
             if (kind === "Breast") {
               c.breast++;
-              const range = BREAST_OZ[e.mealSize];
-              if (range) {
-                c.breastLow += range[0];
-                c.breastHigh += range[1];
-              } else c.breastUnsized++;
+              if (nursingLevel(e.nursingSession)) c.types[e.nursingSession]++;
+              else {
+                c.earlier++;
+                const range = BREAST_OZ[e.mealSize];
+                if (range) {
+                  c.earlierLow += range[0];
+                  c.earlierHigh += range[1];
+                } else c.earlierUnsized++;
+              }
             } else if (kind === "Solid") c.meal++;
             else {
               c.bottle++;
@@ -3525,7 +3547,10 @@
             return html;
           },
 
-          // How much, how often, and the trend. What happened when is on Home.
+          // How often, what kind, and the trend. What happened when is on Home.
+          // Bottles are measured in ounces. Breastfeeding is counted by session type and
+          // never given a volume, except entries logged by size before the types existed,
+          // which keep the estimate they were logged with.
           feed(ctx) {
             const c = feedCounts(ctx.feeds),
               gaps = [];
@@ -3534,101 +3559,94 @@
             const days = ctx.ready ? ctx.dayStats() : [],
               // A kind gets a line if it was logged in the past 24 hours or in the days charted.
               any = (k) => c[k] > 0 || days.some((d) => d.feeds[k]),
-              estimated = c.breastHigh > 0,
-              nursed = (f) =>
-                f.breastHigh
-                  ? `est. ${milkRange(f.breastLow, f.breastHigh)}${f.breastUnsized ? `, ${f.breastUnsized} not sized` : ""}`
-                  : f.breast
-                    ? "no size logged"
-                    : "";
+              // "est. 6–7.5 oz" for entries logged by size.
+              earlierEst = (f) =>
+                f.earlierHigh
+                  ? `est. ${milkRange(f.earlierLow, f.earlierHigh)}${f.earlierUnsized ? `, ${f.earlierUnsized} not sized` : ""}`
+                  : "no size logged";
             let html =
               subHead("Past 24 hours") +
               statsGrid(
                 stat("Total feeds", String(c.total)),
-                stat(
-                  estimated ? "Est. total milk" : "Total milk",
-                  estimated
-                    ? milkRange(c.oz + c.breastLow, c.oz + c.breastHigh)
-                    : c.bottle
-                      ? displayMilk(c.oz)
-                      : "—",
-                ),
                 stat("Avg. interval", gaps.length ? duration(Math.round(mean(gaps))) : "—", gaps.length ? "" : "needs two feeds"),
-              ) +
-              statsGrid(
-                any("breast") ? stat("Nursing", plural(c.breast, "feed"), nursed(c).replace(/^./, (ch) => ch.toUpperCase())) : "",
-                any("bottle") ? stat("Bottle", plural(c.bottle, "feed"), c.bottle ? displayMilk(c.oz) : "") : "",
+                any("breast")
+                  ? stat("Nursing", plural(c.breast, "session"), c.earlier ? `${c.earlier} by size · ${earlierEst(c)}` : c.breast ? "Not measured" : "")
+                  : "",
+                any("bottle") ? stat("Bottle", plural(c.bottle, "feed"), c.bottle ? `${displayMilk(c.oz)}, measured` : "") : "",
                 any("meal") ? stat("Meals", plural(c.meal, "meal")) : "",
               );
-            // The chart shows milk by volume. Bottles are measured; nursing is a range, so each
-            // bar is solid up to the low estimate and faded from there to the high one.
-            // With no volume to show at all (solid food only, or nursing saved without a size)
-            // it counts feeds instead.
-            const mL = (localStorage.getItem(LS.milk) || "oz") === "mL",
-              vol = (oz) => (mL ? oz * 29.5735 : oz),
-              high = (f) => f.oz + f.breastHigh,
-              byMilk = ctx.ready ? days.some((d) => high(d.feeds) > 0) : high(c) > 0 || !c.total,
-              ranged = ctx.ready ? days.some((d) => d.feeds.breastHigh > 0) : estimated;
-            html += subHead(
-              byMilk ? `${ranged ? "Est. milk" : "Milk"} by day (${mL ? "mL" : "oz"})` : "Feeds by day",
-              ctx.rangeText,
-            );
+            // The sessions of the past 24 hours, by type. Each bar is that type's share of them.
+            if (any("breast")) {
+              const row = (icon, name, cls, n) =>
+                `<div class="nb-row" role="listitem" aria-label="${esc(`${name}: ${plural(n, "session")}`)}">${icon}<span>${esc(name)}</span><span class="nb-track"><i class="${cls}" style="width:${c.breast ? ((n / c.breast) * 100).toFixed(1) : 0}%"></i></span><b>${n}</b></div>`;
+              html +=
+                subHead("Breastfeeding sessions", "Past 24 hours") +
+                `<div class="nb" role="list">` +
+                NURSING.map((n, i) => row(sigIcon(i + 1, "md"), n.key, `c-n${i + 1}`, c.types[n.key])).join("") +
+                // Entries logged by size get a row only when the past 24 hours has some.
+                (c.earlier ? row("<span></span>", "By size", "c-nold", c.earlier) : "") +
+                `</div>`;
+            }
+            // Always on show under the chart: what is measured and what is not.
+            const notes = !any("breast")
+              ? ""
+              :
+                `<div class="note-line"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg><span>Breastfeeding types describe the nursing seen, not how much milk was taken. Only bottles are measured.</span></div>` +
+                (any("earlier")
+                  ? `<p class="fine">Entries logged by size, before the session types, keep their original estimates: ${Object.entries(BREAST_OZ)
+                      .map(([size, [low, high]]) => `${size} ${milkRange(low, high)}`)
+                      .join(" · ")} per feed.</p>`
+                  : "");
+            html += subHead("Feeds by day", ctx.rangeText);
             if (!ctx.ready) return html + waitingNote();
-            if (!days.some((d) => d.feeds.total))
-              return html + `<div class="empty-note">No feeds were logged in these days.</div>`;
-            const most = Math.max(...days.map((d) => (byMilk ? vol(high(d.feeds)) : d.feeds.total))),
-              scale = niceScale(most),
+            const most = Math.max(0, ...days.map((d) => d.feeds.total));
+            if (!most) return html + `<div class="empty-note">No feeds were logged in these days.</div>` + notes;
+            const scale = niceScale(most),
               line = (cls, name, text) =>
                 `<span class="tip-row"><i class="key ${cls}"></i><span>${name}</span><span>${esc(text)}</span></span>`,
               feedsAnd = (n, extra) => `${plural(n, "feed")}${extra ? ` · ${extra}` : ""}`,
-              // "est. 18–22 oz" for a day with nursing, "6 oz" for bottles only.
-              milkOf = (f) =>
-                f.breastHigh
-                  ? `est. ${milkRange(f.oz + f.breastLow, f.oz + f.breastHigh)}`
-                  : f.bottle
-                    ? displayMilk(f.oz)
-                    : "",
-              // The average is over whole days with milk logged. It is a range too; the
-              // dashed line sits in the middle of it and the key gives both ends.
-              fed = byMilk ? days.filter((d) => d.full && high(d.feeds) > 0) : [],
-              avgLow = mean(fed.map((d) => d.feeds.oz + d.feeds.breastLow)),
-              avgHigh = mean(fed.map((d) => high(d.feeds))),
-              tenth = (oz) => (mL ? oz : Math.round(oz * 10) / 10);
+              // A type gets a line if any charted day has it, so the lines stay put from bar to bar.
+              typed = NURSING.map((n, i) => ({ ...n, level: i + 1 })).filter(
+                (n) => c.types[n.key] || days.some((d) => d.feeds.types[n.key]),
+              ),
+              // The average is over whole days with at least one feed logged.
+              fed = days.filter((d) => d.full && d.feeds.total > 0),
+              avg = mean(fed.map((d) => d.feeds.total));
             html += barChart(
               "feedDays",
-              byMilk ? "Milk by day" : "Feeds by day",
+              "Feeds by day",
               days.map((d) => {
                 const f = d.feeds,
+                  nursing = [
+                    ...NURSING.filter((n) => f.types[n.key]).map((n) => `${f.types[n.key]} ${n.key.toLowerCase()}`),
+                    f.earlier && `${f.earlier} by size, ${earlierEst(f)}`,
+                  ].filter(Boolean),
                   parts = [
-                    f.breast && `${f.breast} nursing${nursed(f) ? ` (${nursed(f)})` : ""}`,
+                    f.breast && `${f.breast} nursing (${nursing.join(", ")})`,
                     f.bottle && `${f.bottle} bottle (${displayMilk(f.oz)})`,
                     f.meal && plural(f.meal, "meal"),
-                  ].filter(Boolean),
-                  head = `${d.name}${byMilk && milkOf(f) ? ` · ${milkOf(f)}` : ""} · ${plural(f.total, "feed")}`;
+                  ].filter(Boolean);
                 return {
                   key: d.key,
                   label: d.label,
                   // One line, read out for the bar; the fuller version below is what shows on screen.
                   tip: d.tracked
-                    ? `${head}${parts.length ? ` · ${parts.join(", ")}` : ""}`
+                    ? `${d.name} · ${plural(f.total, "feed")}${parts.length ? ` · ${parts.join(", ")}` : ""}`
                     : `${d.name} · not tracked yet`,
                   detail: d.tracked
-                    ? `<b class="tip-title">${esc(head)}</b>` +
-                      (any("breast") ? line("c-breast", "Nursing", feedsAnd(f.breast, nursed(f))) : "") +
+                    ? `<b class="tip-title">${esc(`${d.name} · ${plural(f.total, "feed")}`)}</b>` +
+                      typed.map((n) => line(`c-n${n.level}`, `${n.key}${sigIcon(n.level, "sm")}`, plural(f.types[n.key], "session"))).join("") +
+                      (any("earlier") ? line("c-nold", "Nursing, by size", f.earlier ? feedsAnd(f.earlier, earlierEst(f)) : "0 feeds") : "") +
                       (any("bottle") ? line("c-bottle", "Bottle", feedsAnd(f.bottle, f.bottle ? displayMilk(f.oz) : "")) : "") +
                       (any("meal") ? line("c-meal", "Meals", String(f.meal)) : "")
                     : "",
-                  parts: byMilk
-                    ? [
-                        ["c-bottle", vol(f.oz)],
-                        ["c-breast", vol(f.breastLow)],
-                        ["c-breast-range", vol(f.breastHigh - f.breastLow)],
-                      ]
-                    : [
-                        ["c-breast", f.breast],
-                        ["c-bottle", f.bottle],
-                        ["c-meal", f.meal],
-                      ],
+                  // From the bottom: nursing (by size, then Brief to Extended), bottles, meals.
+                  parts: [
+                    ["c-nold", f.earlier],
+                    ...NURSING.map((n, i) => [`c-n${i + 1}`, f.types[n.key]]),
+                    ["c-bottle", f.bottle],
+                    ["c-meal", f.meal],
+                  ],
                 };
               }),
               scale.max,
@@ -3637,20 +3655,13 @@
                 startOnLast: true,
                 ref: fed.length
                   ? {
-                      v: vol((avgLow + avgHigh) / 2),
-                      label: `Average ${avgHigh > avgLow ? "est. " : ""}${milkRange(tenth(avgLow), tenth(avgHigh))} over ${plural(fed.length, "day")}`,
+                      v: avg,
+                      label: `Average ${Math.round(avg * 10) / 10} ${Math.round(avg * 10) === 10 ? "feed" : "feeds"} a day over ${plural(fed.length, "day")}`,
                     }
                   : null,
               },
             );
-            if (any("breast"))
-              html +=
-                // Always on show: what the estimate is, then what each size counts as.
-                `<div class="note-line"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg><span>Nursing volumes are estimates based on logged feeding sizes${byMilk ? "; the lighter green is the range" : ""}.</span></div>` +
-                `<p class="fine">Nursing sizes: ${Object.entries(BREAST_OZ)
-                  .map(([size, [low, high]]) => `${size} ${milkRange(low, high)}`)
-                  .join(" · ")} per feed. Bottles are measured, not estimated.</p>`;
-            return html;
+            return html + notes;
           },
 
           diaper(ctx) {
