@@ -33,7 +33,7 @@ window.supabase={createClient:()=>({from:t=>new Q(t), rpc:async()=>({data:null,e
   auth:{getSession:async()=>({data:{session:{user:{id:'u1'}}}}), signInAnonymously:async()=>({data:{session:{user:{id:'u1'}}}})},
   channel:()=>({on(){return this},subscribe(){return this}}), removeChannel:async()=>{}})};
 '''
-# Scripted browser check for the Breast milk feed type (fake database, clock set to 10:34 AM Denver).
+# Scripted browser check for the Breast milk feed type and its session types (fake database, clock set to 10:34 AM Denver).
 # Run: python3 tests/breast_milk_check.py /full/path/to/index.html label
 async def run(path, label):
     out={}
@@ -51,29 +51,29 @@ async def run(path, label):
         flat=lambda s: s.replace('\n',' ')
         shot=lambda n: page.screenshot(path=f'/tmp/baby-tracker-breast-{n}.png')
         vis=lambda i: page.is_visible('#'+i)
-        async def sheet(): return {'ounces':await vis('liquidFeedFields'),'sizes':await vis('mealSizes'),'size_label':(await t('mealSizeLabel')) if await vis('mealSizeLabel') else None,'notes':await vis('mealNotes'),'picked':await page.inner_text('#feedKinds .selected')}
+        async def sheet(): return {'ounces':await vis('liquidFeedFields'),'sizes':await vis('mealSizes'),'size_label':(await t('mealSizeLabel')) if await vis('mealSizeLabel') else None,'sessions':await vis('nursingSessions'),'session_picked':await page.locator('#nursingSessions .selected b').all_inner_texts(),'notes':await vis('mealNotes'),'picked':await page.inner_text('#feedKinds .selected')}
         await page.wait_for_selector('#timeline .tl-row')
         # A: the Feed sheet offers three types
         await page.click('#feedQuick')
         out['A types']=await page.locator('#feedKinds button').all_inner_texts()
         out['A bottle']=await sheet()
         await page.click('[data-feed-kind="Breast"]'); out['A breast']=await sheet()
-        out['A sizes']=await page.locator('#mealSizes button').all_inner_texts(); await shot('sheet')
+        out['A sessions']=await page.locator('#nursingSessions .nurse-opt b').all_inner_texts(); await shot('sheet')
         await page.click('[data-feed-kind="Solid"]'); out['A solid']=await sheet()
-        # B: save a Large breast milk feed, just now
-        await page.fill('#mealNotes','typed while on Solid food'); await page.click('[data-feed-kind="Breast"]'); await page.click('[data-meal-size="Large"]'); await page.click('#saveFeed'); await page.wait_for_timeout(300)
+        # B: save an Extended breastfeeding session, just now
+        await page.fill('#mealNotes','typed while on Solid food'); await page.click('[data-feed-kind="Breast"]'); await page.click('#nursingSessions [data-nursing="Extended"]'); await page.click('#saveFeed'); await page.wait_for_timeout(300)
         w=await page.evaluate('window.__writes[window.__writes.length-1]')
-        out['B saved']={'toast':await t('toast'),'write':{k:w['p'].get(k) for k in ['type','feed_kind','meal_size','meal_notes','amount','unit','start_time']}}
+        out['B saved']={'toast':await t('toast'),'write':{k:w['p'].get(k) for k in ['type','feed_kind','nursing_session','meal_size','meal_notes','amount','unit','start_time']}}
         out['B timeline']=[flat(r) for r in await page.locator('#timeline .tl-row').all_inner_texts()]
         out['B today']={'summary':await t('feedTodaySummary'),'list':flat(await page.inner_text('#feedTodayList')),'last':flat(await page.text_content('#lastFeed'))}
         await page.wait_for_timeout(2700); await shot('home')
         await page.click('#historyLink'); await page.wait_for_timeout(100); out['B history']=[flat(r) for r in await page.locator('#historyModal .history-row').all_inner_texts()]; await shot('history')
-        # C: open it from History, make it Small
+        # C: open it from History, make it Brief
         await page.click('#historyModal .history-row >> nth=0'); await page.wait_for_timeout(100)
-        out['C edit opens']={'type':await page.input_value('#eventFeedKind'),'options':await page.locator('#eventFeedKind option').all_inner_texts(),'size':await page.input_value('#eventMealSize'),'size_label':await t('eventMealSizeLabel'),'ounces':await vis('eventFeedAmount'),'notes':await vis('eventMealNotes')}
-        await shot('edit'); await page.select_option('#eventMealSize','Small'); await page.click('#saveEventEdit'); await page.wait_for_timeout(300)
+        out['C edit opens']={'type':await page.input_value('#eventFeedKind'),'options':await page.locator('#eventFeedKind option').all_inner_texts(),'session':await page.locator('#eventNursingSessions .selected b').all_inner_texts(),'sizes':await vis('eventMealSize'),'ounces':await vis('eventFeedAmount'),'notes':await vis('eventMealNotes')}
+        await shot('edit'); await page.click('#eventNursingSessions [data-nursing="Brief"]'); await page.click('#saveEventEdit'); await page.wait_for_timeout(300)
         w=await page.evaluate('window.__writes[window.__writes.length-1]')
-        out['C edited']={'toast':await t('toast'),'op':w['op'],'write':{k:w['p'].get(k) for k in ['feed_kind','meal_size','meal_notes','amount','unit']},'last':flat(await page.text_content('#lastFeed'))}
+        out['C edited']={'toast':await t('toast'),'op':w['op'],'write':{k:w['p'].get(k) for k in ['feed_kind','nursing_session','meal_size','meal_notes','amount','unit']},'last':flat(await page.text_content('#lastFeed'))}
         # D: the sheet remembers Breast milk; a bottle and a meal still save as before
         await page.wait_for_timeout(2700); await page.click('#feedQuick'); out['D reopened']=await sheet()
         await page.click('[data-feed-kind="Liquid"]'); await page.fill('#feedAmount','4'); await page.click('[data-when="feed"] [data-ago="15"]'); await page.click('#saveFeed'); await page.wait_for_timeout(300)
@@ -88,9 +88,9 @@ async def run(path, label):
         await page.select_option('#eventFeedKind','Liquid'); out['E as bottle shows']={'ounces':await vis('eventFeedAmount'),'sizes':await vis('eventMealSize')}
         await page.fill('#eventFeedAmount','2'); await page.click('#saveEventEdit'); await page.wait_for_timeout(300)
         w=await page.evaluate('window.__writes[window.__writes.length-1]')
-        out['E to bottle']={k:w['p'].get(k) for k in ['feed_kind','meal_size','meal_notes','amount','unit']}
+        out['E to bottle']={k:w['p'].get(k) for k in ['feed_kind','nursing_session','meal_size','meal_notes','amount','unit']}
         out['E today']=await t('feedTodaySummary')
-        out['rows']=await page.evaluate("window.__rows.filter(r=>r.type==='Feed').map(r=>[r.feed_kind,r.meal_size||null,r.amount??null].join(':'))")
+        out['rows']=await page.evaluate("window.__rows.filter(r=>r.type==='Feed').map(r=>[r.feed_kind,r.nursing_session||r.meal_size||null,r.amount??null].join(':'))")
         out['errors']=errs
         await b.close()
     print(label, json.dumps(out, indent=1, ensure_ascii=False))
