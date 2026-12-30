@@ -146,8 +146,8 @@ async def run(path, shots):
             return [r.children[1].innerText, r.querySelectorAll('.sig i').length, i.className, Math.round(i.getBoundingClientRect().width / t * 100), r.querySelector('b').innerText]; })"""),
               [['Brief', 4, 'c-n1', 0, '0'], ['Light', 4, 'c-n2', 0, '0'], ['Substantial', 4, 'c-n3', 25, '1'], ['Extended', 4, 'c-n4', 25, '1'], ['By size', 0, 'c-nold', 50, '2']])
         check('insights: with no earlier days to chart, the notes still say what is measured',
-              [await page.inner_text('#accBody-feed .empty-note'), await page.inner_text('#accBody-feed .note-line'), 'original estimates: Small 0.5–1.5 oz · Medium 2–2.5 oz · Large 3–4 oz' in await page.inner_text('#accBody-feed > .fine')],
-              ['No feeds were logged in these days.', 'Breastfeeding types describe the nursing seen, not how much milk was taken. Only bottles are measured.', True])
+              [await page.inner_text('#accBody-feed .empty-note'), await page.inner_text('#accBody-feed .note-line'), await page.locator('#accBody-feed .nb-key > div').count(), 'keep those estimates: Small 0.5–1.5 oz · Medium 2–2.5 oz · Large 3–4 oz' in await page.inner_text('#accBody-feed > .fine')],
+              ['No feeds were logged in these days.', 'Breastfeeding types describe the nursing seen, not how much milk was taken. Only bottles are measured.', 4, True])
         if shots: await page.locator('#accBody-feed').screenshot(path=f'{shots}/nursing-insights-first-day.png')
         check('insights: no script errors', page.errs, [])
         await b.close()
